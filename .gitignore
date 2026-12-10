@@ -1,5 +1,4 @@
-zig-out
-.zig-cache
+/ucn
 **/target
 **/obj
 **/bin
