@@ -1,0 +1,31 @@
+name: maven-sample
+version: "0.1"
+summary: Java application
+ubuntu-version: "26.04"
+toolchain: java
+toolchain-version: "25"
+runtime-deps:
+    - maven
+environment:
+    JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64
+    PATH: /usr/share/maven/bin/:/usr/lib/jvm/java-25-openjdk-amd64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+run:
+    setup-command: |
+        mvn -B -Dmaven.repo.local=/deps package
+    start-command: |-
+        mvn -B -Dmaven.repo.local=/deps -o package -DskipTests
+        java -cp target/maven-sample.jar com.example.App
+    watch:
+        paths:
+            - src
+            - pom.xml
+        ignore:
+            - target
+test:
+    build-deps:
+        - maven
+        - ca-certificates
+        - ca-certificates-java
+    setup-command: |
+        mvn -B -Dmaven.repo.local=/deps test
+    test-command: mvn -B -Dmaven.repo.local=/deps -o test

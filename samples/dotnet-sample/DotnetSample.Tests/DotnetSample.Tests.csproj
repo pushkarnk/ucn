@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>DotnetSample.Tests</RootNamespace>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <UseAppHost>false</UseAppHost>
+    <GenerateRuntimeConfigDevFile>true</GenerateRuntimeConfigDevFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Test-only NuGet packages (not needed to run the web app) -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.10" />
+    <PackageReference Include="FluentAssertions" Version="6.12.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DotnetSample\DotnetSample.csproj" />
+  </ItemGroup>
+
+  <Target Name="ConfigureTestHost" AfterTargets="Build">
+    <WriteLinesToFile
+      File="$(OutDir)testhost.runtimeconfig.json"
+      Lines='{ &quot;runtimeOptions&quot;: { &quot;tfm&quot;: &quot;net8.0&quot;, &quot;frameworks&quot;: [ { &quot;name&quot;: &quot;Microsoft.NETCore.App&quot;, &quot;version&quot;: &quot;8.0.0&quot; }, { &quot;name&quot;: &quot;Microsoft.AspNetCore.App&quot;, &quot;version&quot;: &quot;8.0.0&quot; } ], &quot;additionalProbingPaths&quot;: [ &quot;/deps&quot; ] } }'
+      Overwrite="true" />
+    <WriteLinesToFile
+      File="$(OutDir)testhost.runtimeconfig.dev.json"
+      Lines='{ &quot;runtimeOptions&quot;: { &quot;additionalProbingPaths&quot;: [ &quot;/deps&quot; ] } }'
+      Overwrite="true" />
+    <ItemGroup>
+      <XunitAdapterFiles Include="/deps/xunit.runner.visualstudio/2.8.2/build/net6.0/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(XunitAdapterFiles)" DestinationFolder="$(OutDir)" />
+  </Target>
+
+</Project>

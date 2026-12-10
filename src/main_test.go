@@ -1,0 +1,209 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestCleanCommands(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		target  string
+		wantErr bool
+	}{
+		{name: "all", args: []string{"ucn", "clean"}},
+		{name: "test", args: []string{"ucn", "clean", "test"}, target: "test", wantErr: true},
+		{name: "run", args: []string{"ucn", "clean", "run"}, target: "run", wantErr: true},
+		{name: "run alias", args: []string{"ucn", "run", "clean"}, target: "run", wantErr: true},
+		{name: "test alias", args: []string{"ucn", "test", "clean"}, target: "test", wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, name := range []string{
+				"ucn.yaml",
+				"rockcraft.yaml",
+				"app_0.1_amd64.rock",
+				"app-test_0.1_amd64.rock",
+				"keep.txt",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			oldWD, err := os.Getwd()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "lxc"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+			if err := os.Chdir(dir); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := os.Chdir(oldWD); err != nil {
+					t.Error(err)
+				}
+			}()
+			oldArgs := os.Args
+			os.Args = test.args
+			defer func() { os.Args = oldArgs }()
+
+			runErr := run()
+			if test.wantErr && runErr == nil {
+				t.Fatal("clean command did not proceed to run/test")
+			}
+			if !test.wantErr && runErr != nil {
+				t.Fatal(runErr)
+			}
+			want := map[string]bool{
+				"ucn.yaml":                test.target != "",
+				"rockcraft.yaml":          false,
+				"app_0.1_amd64.rock":      test.target == "test",
+				"app-test_0.1_amd64.rock": test.target == "run",
+				"keep.txt":                true,
+			}
+			for name, expected := range want {
+				_, err := os.Stat(name)
+				if exists := err == nil; exists != expected {
+					t.Errorf("%s exists = %v, want %v (stat error: %v)", name, exists, expected, err)
+				}
+			}
+		})
+	}
+}
+
+func TestCleanRemovesImagesAndInstances(t *testing.T) {
+	tests := []struct {
+		target  string
+		want    string
+		wantLXC string
+	}{
+		{
+			target: "",
+			want: "image inspect app:0.1\n" +
+				"image rm -f app:0.1\n" +
+				"image inspect app-test:0.1\n" +
+				"image rm -f app-test:0.1\n",
+			wantLXC: "--project rockcraft delete -f rockcraft-app-amd64-123\n" +
+				"--project rockcraft delete -f rockcraft-app-test-amd64-123\n",
+		},
+		{
+			target:  "run",
+			want:    "image inspect app:0.1\nimage rm -f app:0.1\n",
+			wantLXC: "--project rockcraft delete -f rockcraft-app-amd64-123\n",
+		},
+		{
+			target:  "test",
+			want:    "image inspect app-test:0.1\nimage rm -f app-test:0.1\n",
+			wantLXC: "--project rockcraft delete -f rockcraft-app-test-amd64-123\n",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.target, func(t *testing.T) {
+			dir := t.TempDir()
+			logPath := filepath.Join(dir, "docker.log")
+			script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$UCN_DOCKER_LOG\"\n"
+			if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			lxcLogPath := filepath.Join(dir, "lxc.log")
+			lxcScript := `#!/bin/sh
+if [ "$1" = list ]; then
+  printf '%s\n' rockcraft-app-amd64-123 rockcraft-app-test-amd64-123 rockcraft-other-amd64-123 base-instance-rockcraft-buildd-base
+else
+  printf '%s\n' "$*" >> "$UCN_LXC_LOG"
+fi
+`
+			if err := os.WriteFile(filepath.Join(dir, "lxc"), []byte(lxcScript), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			config := []byte("name: app\nversion: \"0.1\"\n")
+			if err := os.WriteFile(filepath.Join(dir, "ucn.yaml"), config, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+			t.Setenv("UCN_DOCKER_LOG", logPath)
+			t.Setenv("UCN_LXC_LOG", lxcLogPath)
+			oldWD, err := os.Getwd()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chdir(dir); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := os.Chdir(oldWD); err != nil {
+					t.Error(err)
+				}
+			}()
+
+			if err := clean(test.target); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(logPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(data) != test.want {
+				t.Fatalf("docker commands =\n%s\nwant:\n%s", data, test.want)
+			}
+			data, err = os.ReadFile(lxcLogPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(data) != test.wantLXC {
+				t.Fatalf("lxc commands =\n%s\nwant:\n%s", data, test.wantLXC)
+			}
+		})
+	}
+}
+
+func TestCleanWithoutConfigUsesDirectoryName(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "dotnet-sample")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(dir, "lxc.log")
+	script := `#!/bin/sh
+if [ "$1" = list ]; then
+  printf '%s\n' rockcraft-dotnet-sample-amd64-123 rockcraft-dotnet-sample-test-amd64-123 rockcraft-other-amd64-123
+else
+  printf '%s\n' "$*" >> "$UCN_LXC_LOG"
+fi
+`
+	if err := os.WriteFile(filepath.Join(dir, "lxc"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("UCN_LXC_LOG", logPath)
+	oldWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chdir(oldWD); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	if err := clean(""); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "--project rockcraft delete -f rockcraft-dotnet-sample-amd64-123\n" +
+		"--project rockcraft delete -f rockcraft-dotnet-sample-test-amd64-123\n"
+	if string(data) != want {
+		t.Fatalf("lxc commands =\n%s\nwant:\n%s", data, want)
+	}
+}

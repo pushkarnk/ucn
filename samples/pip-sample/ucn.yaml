@@ -1,0 +1,31 @@
+name: pip-sample
+version: "0.1"
+summary: Python application
+ubuntu-version: "26.04"
+toolchain: python
+toolchain-version: "3.14"
+runtime-deps:
+    - python3-pip
+    - python3-venv
+environment:
+    PYTHONPATH: src:/deps/site
+run:
+    setup-command: |
+        python3 -m pip download -d /deps --only-binary :all: '.[test]'
+        python3 -m venv .venv
+        .venv/bin/pip install -e '.[test]' --find-links /deps
+    start-command: .venv/bin/sampleapp
+    watch:
+        paths:
+            - src
+            - tests
+            - pyproject.toml
+        ignore:
+            - .venv
+            - .pytest_cache
+            - __pycache__
+test:
+    build-deps:
+        - ca-certificates
+    setup-command: python3 -m pip install --target /deps/site '.[test]'
+    test-command: python3 -m pytest -v
