@@ -4,12 +4,12 @@ summary: Java application
 ubuntu-version: "26.04"
 toolchain: java
 toolchain-version: "25"
-runtime-deps:
-    - maven
 environment:
     JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64
     PATH: /usr/share/maven/bin/:/usr/lib/jvm/java-25-openjdk-amd64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 run:
+    system-packages:
+        - maven
     setup-command: |
         mvn -B -Dmaven.repo.local=/deps package
     start-command: |-
@@ -22,7 +22,7 @@ run:
         ignore:
             - target
 test:
-    build-deps:
+    system-packages:
         - maven
         - ca-certificates
         - ca-certificates-java

@@ -145,10 +145,10 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 }
 
 func rustDefaults(config *util.UcnConfig, ref rockcraftRef) {
-	config.RuntimeDeps = []string{"cargo", "rustc", "gcc"}
+	runtimeDeps := []string{"cargo", "rustc", "gcc"}
 	if ref.ToolchainVersion != "1.75" {
-		config.RuntimeDeps[0] += "-" + ref.ToolchainVersion
-		config.RuntimeDeps[1] += "-" + ref.ToolchainVersion
+		runtimeDeps[0] += "-" + ref.ToolchainVersion
+		runtimeDeps[1] += "-" + ref.ToolchainVersion
 	}
 	config.Environment = util.EnvVars{Vars: []util.EnvVar{
 		{Name: "CARGO_HOME", Value: "/deps"},
@@ -156,6 +156,7 @@ func rustDefaults(config *util.UcnConfig, ref rockcraftRef) {
 		{Name: "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", Value: "gcc"},
 	}}
 	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
 		SetupCommand: ptr("apt update\napt install -y ca-certificates gcc\ncargo fetch\n"),
 		StartCommand: "cargo run --offline",
 		Watch: &util.WatchConfig{
@@ -185,12 +186,13 @@ func detectJavaBuildFile(dir string) (string, error) {
 
 func mavenDefaults(config *util.UcnConfig, name string, ref rockcraftRef) {
 	javaHome := "/usr/lib/jvm/java-" + ref.ToolchainVersion + "-openjdk-amd64"
-	config.RuntimeDeps = []string{"maven"}
+	runtimeDeps := []string{"maven"}
 	config.Environment = util.EnvVars{Vars: []util.EnvVar{
 		{Name: "JAVA_HOME", Value: javaHome},
 		{Name: "PATH", Value: "/usr/share/maven/bin/:" + javaHome + "/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
 	}}
 	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
 		SetupCommand: ptr("mvn -B -Dmaven.repo.local=/deps package\n"),
 		StartCommand: "mvn -B -Dmaven.repo.local=/deps -o package -DskipTests\njava -cp target/" + name + ".jar com.example.App",
 		Watch: &util.WatchConfig{
@@ -211,10 +213,10 @@ func gradleDefaults(config *util.UcnConfig, dir, buildFile string, ref rockcraft
 		gradle = "./gradlew"
 	}
 	javaHome := "/usr/lib/jvm/java-" + ref.ToolchainVersion + "-openjdk-amd64"
-	config.RuntimeDeps = []string{}
+	runtimeDeps := []string{}
 	buildDeps := []string{"ca-certificates", "ca-certificates-java"}
 	if gradle == "gradle" {
-		config.RuntimeDeps = []string{"gradle"}
+		runtimeDeps = []string{"gradle"}
 		buildDeps = append([]string{"gradle"}, buildDeps...)
 	}
 	config.Environment = util.EnvVars{Vars: []util.EnvVar{
@@ -223,6 +225,7 @@ func gradleDefaults(config *util.UcnConfig, dir, buildFile string, ref rockcraft
 		{Name: "PATH", Value: javaHome + "/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
 	}}
 	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
 		SetupCommand: ptr(gradle + " -g /deps --no-daemon test\n"),
 		StartCommand: gradle + " -g /deps --no-daemon --offline run",
 		Watch: &util.WatchConfig{
@@ -243,12 +246,13 @@ func dotnetDefaults(config *util.UcnConfig, dir, name string, ref rockcraftRef) 
 	if projects, _ := filepath.Glob(filepath.Join(dir, "*.csproj")); len(projects) == 0 {
 		startCommand = "dotnet run --project " + dotnetProjectName(name) + " --no-restore"
 	}
-	config.RuntimeDeps = []string{"dotnet" + major, "aspnetcore-runtime-" + ref.ToolchainVersion}
+	runtimeDeps := []string{"dotnet" + major, "aspnetcore-runtime-" + ref.ToolchainVersion}
 	config.Environment = util.EnvVars{Vars: []util.EnvVar{
 		{Name: "NUGET_PACKAGES", Value: "/deps"},
 		{Name: "DOTNET_ROOT", Value: "/usr/lib/dotnet"},
 	}}
 	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
 		SetupCommand: ptr("dotnet restore\n"),
 		StartCommand: startCommand,
 		Watch: &util.WatchConfig{
@@ -273,11 +277,12 @@ func dotnetProjectName(name string) string {
 }
 
 func rubyDefaults(config *util.UcnConfig) {
-	config.RuntimeDeps = []string{"ruby-bundler", "coreutils", "ca-certificates"}
+	runtimeDeps := []string{"ruby-bundler", "coreutils", "ca-certificates"}
 	config.Environment = util.EnvVars{Vars: []util.EnvVar{
 		{Name: "BUNDLE_PATH", Value: "/deps"},
 	}}
 	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
 		SetupCommand: ptr("bundle install\n"),
 		StartCommand: "bundle exec rackup -s webrick -o 0.0.0.0 -p ${PORT:-8080}",
 		Watch: &util.WatchConfig{
@@ -293,11 +298,12 @@ func rubyDefaults(config *util.UcnConfig) {
 }
 
 func pythonDefaults(config *util.UcnConfig, name string) {
-	config.RuntimeDeps = []string{"python3-pip", "python3-venv"}
+	runtimeDeps := []string{"python3-pip", "python3-venv"}
 	config.Environment = util.EnvVars{Vars: []util.EnvVar{
 		{Name: "PYTHONPATH", Value: "src:/deps/site"},
 	}}
 	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
 		SetupCommand: ptr("python3 -m pip download -d /deps --only-binary :all: '.[test]'\npython3 -m venv .venv\n.venv/bin/pip install -e '.[test]' --find-links /deps\n"),
 		StartCommand: ".venv/bin/" + name,
 		Watch: &util.WatchConfig{

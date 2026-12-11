@@ -302,7 +302,7 @@ func createRockcraft(config util.UcnConfig) ([]byte, error) {
 	mergeEnvironment(&r, config)
 	addAppService(&r, config.Run.StartCommand)
 
-	apt, snaps := splitDeps(config.RuntimeDeps)
+	apt, snaps := splitDeps(config.Run.RuntimeDeps)
 	if len(apt) > 0 || len(snaps) > 0 {
 		runtimeBuild := runtimeBuildScript(*config.Toolchain)
 		r.Parts.set("runtime-deps", part{
@@ -354,7 +354,7 @@ func createTestRockcraft(config util.UcnConfig) ([]byte, error) {
 	}
 	mergeEnvironment(&r, config)
 
-	apt, snaps := splitDeps(config.RuntimeDeps)
+	apt, snaps := splitDeps(config.Run.RuntimeDeps)
 	runtimeBuild := runtimeBuildScript(*config.Toolchain)
 	r.Parts.set("test-runtime", part{
 		Plugin:        ptr("nil"),

@@ -11,10 +11,10 @@ func TestParseConfigSlice(t *testing.T) {
 version: "0.1"
 summary: demo app
 ubuntu-version: "24.04"
-runtime-deps: [cargo]
 environment:
   CARGO_HOME: /deps
 run:
+  system-packages: [cargo]
   setup-command: |
     apt update
     cargo fetch --locked
@@ -24,6 +24,7 @@ run:
     probe: curl -fsS http://127.0.0.1:8080/
     timeout: 120
 test:
+  system-packages: [gcc]
   test-command: cargo test
 `)
 	config, err := parseConfigSlice(data)
@@ -32,6 +33,9 @@ test:
 	}
 	if config.Name != "demo" {
 		t.Fatalf("name = %q", config.Name)
+	}
+	if len(config.Run.RuntimeDeps) != 1 || config.Run.RuntimeDeps[0] != "cargo" {
+		t.Fatalf("system-packages = %v", config.Run.RuntimeDeps)
 	}
 	if config.Run.SetupCommand == nil || *config.Run.SetupCommand != "apt update\ncargo fetch --locked\n" {
 		t.Fatalf("unexpected setup command: %#v", config.Run.SetupCommand)
@@ -44,6 +48,9 @@ test:
 	}
 	if len(config.Environment.Vars) != 1 || config.Environment.Vars[0].Value != "/deps" {
 		t.Fatalf("unexpected environment: %#v", config.Environment.Vars)
+	}
+	if config.Test == nil || len(config.Test.BuildDeps) != 1 || config.Test.BuildDeps[0] != "gcc" {
+		t.Fatalf("unexpected test system-packages: %#v", config.Test)
 	}
 	if config.Test == nil || config.Test.TestCommand == nil || *config.Test.TestCommand != "cargo test" {
 		t.Fatalf("unexpected test config: %#v", config.Test)

@@ -66,6 +66,7 @@ type ReadinessConfig struct {
 }
 
 type RunConfig struct {
+	RuntimeDeps  []string         `yaml:"system-packages"`
 	SetupCommand *string          `yaml:"setup-command,omitempty"`
 	StartCommand string           `yaml:"start-command"`
 	PortForward  *string          `yaml:"port-forward,omitempty"`
@@ -74,7 +75,7 @@ type RunConfig struct {
 }
 
 type TestConfig struct {
-	BuildDeps    []string `yaml:"build-deps,omitempty"`
+	BuildDeps    []string `yaml:"system-packages,omitempty"`
 	SetupCommand *string  `yaml:"setup-command,omitempty"`
 	TestCommand  *string  `yaml:"test-command,omitempty"`
 }
@@ -86,7 +87,6 @@ type UcnConfig struct {
 	UbuntuVersion    string      `yaml:"ubuntu-version"`
 	Toolchain        *string     `yaml:"toolchain"`
 	ToolchainVersion *string     `yaml:"toolchain-version"`
-	RuntimeDeps      []string    `yaml:"runtime-deps"`
 	Environment      EnvVars     `yaml:"environment"`
 	Run              RunConfig   `yaml:"run"`
 	Test             *TestConfig `yaml:"test"`

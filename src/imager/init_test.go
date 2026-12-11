@@ -74,8 +74,8 @@ func TestInitConfig(t *testing.T) {
 		config.UbuntuVersion != "24.04" {
 		t.Fatalf("unexpected toolchain selection: %#v", config)
 	}
-	if want := []string{"cargo-1.85", "rustc-1.85", "gcc"}; !reflect.DeepEqual(config.RuntimeDeps, want) {
-		t.Fatalf("runtime-deps = %v, want %v", config.RuntimeDeps, want)
+	if want := []string{"cargo-1.85", "rustc-1.85", "gcc"}; !reflect.DeepEqual(config.Run.RuntimeDeps, want) {
+		t.Fatalf("system-packages = %v, want %v", config.Run.RuntimeDeps, want)
 	}
 	if config.Run.StartCommand != "cargo run --offline" || config.Test == nil ||
 		config.Test.TestCommand == nil || *config.Test.TestCommand != "cargo test --offline" {
@@ -118,15 +118,15 @@ func TestAdditionalToolchainDefaults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(config.RuntimeDeps, test.wantDeps) {
-				t.Fatalf("runtime-deps = %v, want %v", config.RuntimeDeps, test.wantDeps)
+			if !reflect.DeepEqual(config.Run.RuntimeDeps, test.wantDeps) {
+				t.Fatalf("system-packages = %v, want %v", config.Run.RuntimeDeps, test.wantDeps)
 			}
 			if config.Run.StartCommand == "" || config.Test == nil || config.Test.SetupCommand == nil ||
 				config.Test.TestCommand == nil || *config.Test.TestCommand != test.wantTest {
 				t.Fatalf("missing %s defaults: %#v", test.toolchain, config)
 			}
 			if !reflect.DeepEqual(config.Test.BuildDeps, test.wantBuildDeps) {
-				t.Fatalf("build-deps = %v, want %v", config.Test.BuildDeps, test.wantBuildDeps)
+				t.Fatalf("system-packages = %v, want %v", config.Test.BuildDeps, test.wantBuildDeps)
 			}
 		})
 	}
@@ -183,8 +183,8 @@ func TestJavaBuildSystemDefaults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(config.RuntimeDeps, test.wantDeps) {
-				t.Fatalf("runtime-deps = %v, want %v", config.RuntimeDeps, test.wantDeps)
+			if !reflect.DeepEqual(config.Run.RuntimeDeps, test.wantDeps) {
+				t.Fatalf("system-packages = %v, want %v", config.Run.RuntimeDeps, test.wantDeps)
 			}
 			if config.Run.SetupCommand == nil || strings.Contains(*config.Run.SetupCommand, "apt install") {
 				t.Fatalf("runtime setup contains package installation: %#v", config.Run.SetupCommand)

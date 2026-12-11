@@ -1,16 +1,16 @@
 name: ruby-sample
 version: "0.1"
 summary: Ruby application
-ubuntu-version: "26.04"
+ubuntu-version: "24.04"
 toolchain: ruby
-toolchain-version: "3.3"
-runtime-deps:
-    - ruby-bundler
-    - coreutils
-    - ca-certificates
+toolchain-version: "3.2"
 environment:
     BUNDLE_PATH: /deps
 run:
+    system-packages:
+        - ruby-bundler
+        - coreutils
+        - ca-certificates
     setup-command: |
         bundle install
     start-command: bundle exec rackup -s webrick -o 0.0.0.0 -p ${PORT:-8080}
@@ -21,7 +21,7 @@ run:
             - .bundle
             - vendor
 test:
-    build-deps:
+    system-packages:
         - ruby-bundler
         - ca-certificates
     setup-command: |
