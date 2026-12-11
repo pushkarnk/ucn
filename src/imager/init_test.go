@@ -110,6 +110,7 @@ func TestAdditionalToolchainDefaults(t *testing.T) {
 		{toolchain: "ruby", version: "3.2", wantDeps: []string{"ruby-bundler", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"ruby-bundler", "ca-certificates"}, wantTest: "bundle exec rspec"},
 		{toolchain: "node", version: "18", wantDeps: []string{"npm", "coreutils"}, wantBuildDeps: []string{"npm", "ca-certificates"}, wantTest: "npm test"},
 		{toolchain: "go", version: "1.22", wantDeps: []string{"golang-1.22-src"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "go test ./..."},
+		{toolchain: "php", version: "8.3", wantDeps: []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "ca-certificates"}, wantTest: "composer test"},
 	}
 	for _, test := range tests {
 		t.Run(test.toolchain, func(t *testing.T) {

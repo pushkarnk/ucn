@@ -1,0 +1,47 @@
+name: php-sample
+version: "0.1"
+summary: PHP application
+ubuntu-version: "26.04"
+toolchain: php
+toolchain-version: "8.5"
+environment:
+    COMPOSER_ALLOW_SUPERUSER: "1"
+    COMPOSER_HOME: /deps
+    COMPOSER_ROOT_VERSION: "0.1"
+    COMPOSER_VENDOR_DIR: /deps/vendor
+    PHP_INI_SCAN_DIR: /etc/php/8.5/cli/conf.d:/deps/conf.d
+    TMPDIR: /deps/tmp
+run:
+    system-packages:
+        - composer
+        - php-zip
+        - php-intl
+        - php-mbstring
+        - php-curl
+        - unzip
+        - coreutils
+        - ca-certificates
+    setup-command: |
+        mkdir -p /deps/conf.d /deps/tmp
+        printf 'extension=curl\nextension=intl\nextension=mbstring\nextension=zip\n' > /deps/conf.d/extensions.ini
+        composer install
+    start-command: php -S 0.0.0.0:${PORT:-8080} -t public
+    watch:
+        paths:
+            - .
+        ignore:
+            - vendor
+test:
+    system-packages:
+        - composer
+        - php-zip
+        - php-intl
+        - php-mbstring
+        - php-curl
+        - unzip
+        - ca-certificates
+    setup-command: |
+        mkdir -p /deps/conf.d /deps/tmp
+        printf 'extension=curl\nextension=intl\nextension=mbstring\nextension=zip\n' > /deps/conf.d/extensions.ini
+        composer install
+    test-command: composer test

@@ -1,0 +1,11 @@
+{
+  "name": "canonical/php-sample",
+  "type": "project",
+  "require": {
+    "php": ">=8.3",
+    "ramsey/uuid": "^4.7"
+  },
+  "scripts": {
+    "test": "php tests/run.php"
+  }
+}

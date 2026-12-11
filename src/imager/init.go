@@ -142,6 +142,8 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 		rubyDefaults(&config)
 	case "node":
 		nodeDefaults(&config)
+	case "php":
+		phpDefaults(&config, ref)
 	default:
 		return util.UcnConfig{}, fmt.Errorf("unsupported toolchain %q", toolchain)
 	}
@@ -300,6 +302,32 @@ func dotnetProjectName(name string) string {
 		project.WriteString(part[1:])
 	}
 	return project.String()
+}
+
+func phpDefaults(config *util.UcnConfig, ref rockcraftRef) {
+	runtimeDeps := []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "coreutils", "ca-certificates"}
+	setup := "mkdir -p /deps/conf.d /deps/tmp\nprintf 'extension=curl\\nextension=intl\\nextension=mbstring\\nextension=zip\\n' > /deps/conf.d/extensions.ini\ncomposer install\n"
+	config.Environment = util.EnvVars{Vars: []util.EnvVar{
+		{Name: "COMPOSER_ALLOW_SUPERUSER", Value: "1"},
+		{Name: "COMPOSER_HOME", Value: "/deps"},
+		{Name: "COMPOSER_ROOT_VERSION", Value: config.Version},
+		{Name: "COMPOSER_VENDOR_DIR", Value: "/deps/vendor"},
+		{Name: "PHP_INI_SCAN_DIR", Value: "/etc/php/" + ref.ToolchainVersion + "/cli/conf.d:/deps/conf.d"},
+	}}
+	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
+		SetupCommand: ptr(setup),
+		StartCommand: "php -S 0.0.0.0:${PORT:-8080} -t public",
+		Watch: &util.WatchConfig{
+			Paths:  []string{"."},
+			Ignore: []string{"vendor"},
+		},
+	}
+	config.Test = &util.TestConfig{
+		BuildDeps:    []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "ca-certificates"},
+		SetupCommand: ptr(setup),
+		TestCommand:  ptr("composer test"),
+	}
 }
 
 func nodeDefaults(config *util.UcnConfig) {

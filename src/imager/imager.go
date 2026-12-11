@@ -256,7 +256,7 @@ func ensureShell(r *rockcraft) string {
 	shellBuild := yamlBlockString(`craftctl default
 mkdir -p "$CRAFT_PART_INSTALL/etc" "$CRAFT_PART_INSTALL/root"
 if ! grep -q '^root:' "$CRAFT_PART_INSTALL/etc/passwd" 2>/dev/null; then
-  printf 'root:x:0:0:root:/root:/usr/bin/sh\n' >> "$CRAFT_PART_INSTALL/etc/passwd"
+  printf 'root:x:0:0:root:/root:/bin/sh\n' >> "$CRAFT_PART_INSTALL/etc/passwd"
 fi
 if ! grep -q '^root:' "$CRAFT_PART_INSTALL/etc/group" 2>/dev/null; then
   printf 'root:x:0:\n' >> "$CRAFT_PART_INSTALL/etc/group"
@@ -321,8 +321,9 @@ func createRockcraft(config util.UcnConfig) ([]byte, error) {
 	override += "craftctl default\n" + organizeScript(r)
 	if shell != "" {
 		override += `
-mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
-ln -sf ` + shell + ` "$CRAFT_PART_INSTALL/usr/bin/sh"`
+mkdir -p "$CRAFT_PART_INSTALL/usr/bin" "$CRAFT_PART_INSTALL/bin"
+ln -sf ` + shell + ` "$CRAFT_PART_INSTALL/usr/bin/sh"
+ln -sf /usr/bin/` + shell + ` "$CRAFT_PART_INSTALL/bin/sh"`
 	}
 	overrideBuild := yamlBlockString(override)
 	r.Parts.set("app", part{
@@ -389,8 +390,9 @@ if [ -d /deps ]; then mkdir -p "$CRAFT_PART_INSTALL/deps" && cp -a /deps/. "$CRA
 ` + organizeScript(r)
 	if shell != "" {
 		override += `
-mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
-ln -sf ` + shell + ` "$CRAFT_PART_INSTALL/usr/bin/sh"`
+mkdir -p "$CRAFT_PART_INSTALL/usr/bin" "$CRAFT_PART_INSTALL/bin"
+ln -sf ` + shell + ` "$CRAFT_PART_INSTALL/usr/bin/sh"
+ln -sf /usr/bin/` + shell + ` "$CRAFT_PART_INSTALL/bin/sh"`
 	}
 	overrideBuild := yamlBlockString(override)
 	r.Parts.set("app", part{
