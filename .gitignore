@@ -8,3 +8,4 @@ rockcraft.yaml
 **/.gradle
 *.rock
 *__pycache__*
+**/node_modules

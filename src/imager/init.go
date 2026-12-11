@@ -138,6 +138,8 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 		pythonDefaults(&config, name)
 	case "ruby":
 		rubyDefaults(&config)
+	case "node":
+		nodeDefaults(&config)
 	default:
 		return util.UcnConfig{}, fmt.Errorf("unsupported toolchain %q", toolchain)
 	}
@@ -274,6 +276,30 @@ func dotnetProjectName(name string) string {
 		project.WriteString(part[1:])
 	}
 	return project.String()
+}
+
+func nodeDefaults(config *util.UcnConfig) {
+	runtimeDeps := []string{"npm", "coreutils"}
+	setup := "mkdir -p /deps\ncp package.json /deps/\nif [ -f package-lock.json ]; then cp package-lock.json /deps/; fi\nnpm install --prefix /deps\n"
+	config.Environment = util.EnvVars{Vars: []util.EnvVar{
+		{Name: "NPM_CONFIG_CACHE", Value: "/deps/cache"},
+		{Name: "NODE_PATH", Value: "/deps/node_modules"},
+		{Name: "PATH", Value: "/deps/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
+	}}
+	config.Run = util.RunConfig{
+		RuntimeDeps:  runtimeDeps,
+		SetupCommand: ptr(setup),
+		StartCommand: "npm start",
+		Watch: &util.WatchConfig{
+			Paths:  []string{"."},
+			Ignore: []string{"node_modules"},
+		},
+	}
+	config.Test = &util.TestConfig{
+		BuildDeps:    []string{"npm", "ca-certificates"},
+		SetupCommand: ptr(setup),
+		TestCommand:  ptr("npm test"),
+	}
 }
 
 func rubyDefaults(config *util.UcnConfig) {

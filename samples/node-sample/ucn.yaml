@@ -1,0 +1,35 @@
+name: node-sample
+version: "0.1"
+summary: Node.js application
+ubuntu-version: "26.04"
+toolchain: node
+toolchain-version: "22"
+environment:
+    NODE_PATH: /deps/node_modules
+    NPM_CONFIG_CACHE: /deps/cache
+    PATH: /deps/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+run:
+    system-packages:
+        - npm
+        - coreutils
+    setup-command: |
+        mkdir -p /deps
+        cp package.json /deps/
+        if [ -f package-lock.json ]; then cp package-lock.json /deps/; fi
+        npm install --prefix /deps
+    start-command: npm start
+    watch:
+        paths:
+            - .
+        ignore:
+            - node_modules
+test:
+    system-packages:
+        - npm
+        - ca-certificates
+    setup-command: |
+        mkdir -p /deps
+        cp package.json /deps/
+        if [ -f package-lock.json ]; then cp package-lock.json /deps/; fi
+        npm install --prefix /deps
+    test-command: npm test

@@ -153,7 +153,7 @@ func run() error {
 	}
 	if os.Args[1] == "init" {
 		if len(os.Args) != 3 {
-			fmt.Fprintf(os.Stderr, "Usage: %s init <rust|java|dotnet|python|ruby>\n", os.Args[0])
+			fmt.Fprintf(os.Stderr, "Usage: %s init <rust|java|dotnet|python|ruby|node>\n", os.Args[0])
 			return errors.New("invalid arguments")
 		}
 		return imager.InitConfig(os.Args[2])

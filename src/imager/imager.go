@@ -382,10 +382,17 @@ func createTestRockcraft(config util.UcnConfig) ([]byte, error) {
 	if testConfig.SetupCommand != nil {
 		setupCommand = *testConfig.SetupCommand
 	}
-	overrideBuild := yamlBlockString(prefix.String() + setupCommand + "\n" + testCommand + `
+	shell := ensureShell(&r)
+	override := prefix.String() + setupCommand + "\n" + testCommand + `
 craftctl default
 if [ -d /deps ]; then mkdir -p "$CRAFT_PART_INSTALL/deps" && cp -a /deps/. "$CRAFT_PART_INSTALL/deps/"; fi
-` + organizeScript(r))
+` + organizeScript(r)
+	if shell != "" {
+		override += `
+mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
+ln -sf ` + shell + ` "$CRAFT_PART_INSTALL/usr/bin/sh"`
+	}
+	overrideBuild := yamlBlockString(override)
 	r.Parts.set("app", part{
 		Plugin:        ptr("dump"),
 		Source:        ptr("."),
