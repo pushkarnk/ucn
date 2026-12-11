@@ -45,6 +45,12 @@ var toolchainSpecs = map[string]toolchainSpec{
 		rawBaseURL:  "https://raw.githubusercontent.com/canonical/python-rock/refs/heads/",
 		filename:    "rockcraft.yaml",
 	},
+	"ruby": {
+		displayName: "Ruby",
+		listURL:     "https://api.github.com/repos/canonical/ruby-rock/branches?per_page=100",
+		rawBaseURL:  "https://raw.githubusercontent.com/canonical/ruby-rock/refs/heads/",
+		filename:    "rockcraft.yaml",
+	},
 }
 
 // ponytail: the first 100 branches is enough today; paginate if a repository grows past that.

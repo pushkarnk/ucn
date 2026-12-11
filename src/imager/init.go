@@ -136,6 +136,8 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 		dotnetDefaults(&config, dir, name, ref)
 	case "python":
 		pythonDefaults(&config, name)
+	case "ruby":
+		rubyDefaults(&config)
 	default:
 		return util.UcnConfig{}, fmt.Errorf("unsupported toolchain %q", toolchain)
 	}
@@ -268,6 +270,26 @@ func dotnetProjectName(name string) string {
 		project.WriteString(part[1:])
 	}
 	return project.String()
+}
+
+func rubyDefaults(config *util.UcnConfig) {
+	config.RuntimeDeps = []string{"ruby-bundler", "coreutils", "ca-certificates"}
+	config.Environment = util.EnvVars{Vars: []util.EnvVar{
+		{Name: "BUNDLE_PATH", Value: "/deps"},
+	}}
+	config.Run = util.RunConfig{
+		SetupCommand: ptr("bundle install\n"),
+		StartCommand: "bundle exec rackup -s webrick -o 0.0.0.0 -p ${PORT:-8080}",
+		Watch: &util.WatchConfig{
+			Paths:  []string{"."},
+			Ignore: []string{".bundle", "vendor"},
+		},
+	}
+	config.Test = &util.TestConfig{
+		BuildDeps:    []string{"ruby-bundler", "ca-certificates"},
+		SetupCommand: ptr("bundle install\n"),
+		TestCommand:  ptr("bundle exec rspec"),
+	}
 }
 
 func pythonDefaults(config *util.UcnConfig, name string) {
