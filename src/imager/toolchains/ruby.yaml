@@ -1,0 +1,28 @@
+display-name: Ruby
+discovery:
+  type: branches
+  url: https://api.github.com/repos/canonical/ruby-rock/branches?per_page=100
+rockcraft-url: https://raw.githubusercontent.com/canonical/ruby-rock/refs/heads/{{.Release}}/rockcraft.yaml
+environment:
+  BUNDLE_PATH: /deps
+run:
+  system-packages:
+    - ruby-bundler
+    - coreutils
+    - ca-certificates
+  setup-command: |
+    bundle install
+  start-command: bundle exec rackup -s webrick -o 0.0.0.0 -p ${PORT:-8080}
+  watch:
+    paths:
+      - .
+    ignore:
+      - .bundle
+      - vendor
+test:
+  system-packages:
+    - ruby-bundler
+    - ca-certificates
+  setup-command: |
+    bundle install
+  test-command: bundle exec rspec

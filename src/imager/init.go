@@ -16,9 +16,6 @@ import (
 )
 
 func InitConfig(toolchain string) error {
-	if _, ok := toolchainSpecs[toolchain]; !ok {
-		return fmt.Errorf("unsupported toolchain %q", toolchain)
-	}
 	refs, err := discoverRockcrafts(toolchain)
 	if err != nil {
 		return err
@@ -27,19 +24,22 @@ func InitConfig(toolchain string) error {
 }
 
 func initConfig(in io.Reader, out io.Writer, dir, toolchain string, refs []rockcraftRef) error {
+	spec, err := loadToolchainSpec(toolchain)
+	if err != nil {
+		return err
+	}
 	if len(refs) == 0 {
-		return fmt.Errorf("no supported %s rockcrafts found", toolchainSpecs[toolchain].displayName)
+		return fmt.Errorf("no supported %s rockcrafts found", spec.DisplayName)
 	}
 
-	spec := toolchainSpecs[toolchain]
 	defaultChoice := defaultRockcraft(refs)
-	fmt.Fprintf(out, "Available %s rocks:\n", spec.displayName)
+	fmt.Fprintf(out, "Available %s rocks:\n", spec.DisplayName)
 	for i, ref := range refs {
 		suffix := ""
 		if i == defaultChoice {
 			suffix = " (default)"
 		}
-		fmt.Fprintf(out, "%d) %s %s on Ubuntu %s%s\n", i+1, spec.displayName, ref.ToolchainVersion, ref.UbuntuVersion, suffix)
+		fmt.Fprintf(out, "%d) %s %s on Ubuntu %s%s\n", i+1, spec.DisplayName, ref.ToolchainVersion, ref.UbuntuVersion, suffix)
 	}
 	fmt.Fprintf(out, "Selection [%d]: ", defaultChoice+1)
 
@@ -82,7 +82,7 @@ func initConfig(in io.Reader, out io.Writer, dir, toolchain string, refs []rockc
 		return err
 	}
 
-	fmt.Fprintf(out, "Created %s for %s %s on Ubuntu %s\n", path, spec.displayName, ref.ToolchainVersion, ref.UbuntuVersion)
+	fmt.Fprintf(out, "Created %s for %s %s on Ubuntu %s\n", path, spec.DisplayName, ref.ToolchainVersion, ref.UbuntuVersion)
 	return nil
 }
 
@@ -103,6 +103,10 @@ func defaultRockcraft(refs []rockcraftRef) int {
 }
 
 func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, error) {
+	spec, err := loadToolchainSpec(toolchain)
+	if err != nil {
+		return util.UcnConfig{}, err
+	}
 	absoluteDir, err := filepath.Abs(dir)
 	if err != nil {
 		return util.UcnConfig{}, err
@@ -111,15 +115,33 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 	config := util.UcnConfig{
 		Name:             name,
 		Version:          "0.1",
-		Summary:          toolchainSpecs[toolchain].displayName + " application",
+		Summary:          spec.DisplayName + " application",
 		UbuntuVersion:    ref.UbuntuVersion,
 		Toolchain:        ptr(toolchain),
 		ToolchainVersion: ptr(ref.ToolchainVersion),
 	}
 
+	if spec.Run != nil {
+		release := ref.Release
+		if release == "" {
+			release = ref.ToolchainVersion + "-" + ref.UbuntuVersion
+		}
+		rendered, err := spec.render(templateValues{
+			Release:          release,
+			ToolchainVersion: ref.ToolchainVersion,
+			UbuntuVersion:    ref.UbuntuVersion,
+			ProjectName:      name,
+		})
+		if err != nil {
+			return util.UcnConfig{}, err
+		}
+		config.Environment = rendered.Environment
+		config.Run = *rendered.Run
+		config.Test = rendered.Test
+		return config, nil
+	}
+
 	switch toolchain {
-	case "go":
-		goDefaults(&config, ref)
 	case "rust":
 		rustDefaults(&config, ref)
 	case "java":
@@ -136,40 +158,10 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 		}
 	case "dotnet":
 		dotnetDefaults(&config, dir, name, ref)
-	case "python":
-		pythonDefaults(&config, name)
-	case "ruby":
-		rubyDefaults(&config)
-	case "node":
-		nodeDefaults(&config)
-	case "php":
-		phpDefaults(&config, ref)
 	default:
 		return util.UcnConfig{}, fmt.Errorf("unsupported toolchain %q", toolchain)
 	}
 	return config, nil
-}
-
-func goDefaults(config *util.UcnConfig, ref rockcraftRef) {
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "GOMODCACHE", Value: "/deps/pkg/mod"},
-		{Name: "GOCACHE", Value: "/tmp/go-build"},
-	}}
-	// Restore standard-library test fixtures pruned by the Go rock.
-	config.Run = util.RunConfig{
-		RuntimeDeps:  []string{"golang-" + ref.ToolchainVersion + "-src"},
-		SetupCommand: ptr("go mod download\n"),
-		StartCommand: "go run .",
-		Watch: &util.WatchConfig{
-			Paths:  []string{"."},
-			Ignore: []string{"bin"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"ca-certificates"},
-		SetupCommand: ptr("go mod download\n"),
-		TestCommand:  ptr("go test ./..."),
-	}
 }
 
 func rustDefaults(config *util.UcnConfig, ref rockcraftRef) {
@@ -302,96 +294,4 @@ func dotnetProjectName(name string) string {
 		project.WriteString(part[1:])
 	}
 	return project.String()
-}
-
-func phpDefaults(config *util.UcnConfig, ref rockcraftRef) {
-	runtimeDeps := []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "coreutils", "ca-certificates"}
-	setup := "mkdir -p /deps/conf.d /deps/tmp\nprintf 'extension=curl\\nextension=intl\\nextension=mbstring\\nextension=zip\\n' > /deps/conf.d/extensions.ini\ncomposer install\n"
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "COMPOSER_ALLOW_SUPERUSER", Value: "1"},
-		{Name: "COMPOSER_HOME", Value: "/deps"},
-		{Name: "COMPOSER_ROOT_VERSION", Value: config.Version},
-		{Name: "COMPOSER_VENDOR_DIR", Value: "/deps/vendor"},
-		{Name: "PHP_INI_SCAN_DIR", Value: "/etc/php/" + ref.ToolchainVersion + "/cli/conf.d:/deps/conf.d"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr(setup),
-		StartCommand: "php -S 0.0.0.0:${PORT:-8080} -t public",
-		Watch: &util.WatchConfig{
-			Paths:  []string{"."},
-			Ignore: []string{"vendor"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "ca-certificates"},
-		SetupCommand: ptr(setup),
-		TestCommand:  ptr("composer test"),
-	}
-}
-
-func nodeDefaults(config *util.UcnConfig) {
-	runtimeDeps := []string{"npm", "coreutils"}
-	setup := "mkdir -p /deps\ncp package.json /deps/\nif [ -f package-lock.json ]; then cp package-lock.json /deps/; fi\nnpm install --prefix /deps\n"
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "NPM_CONFIG_CACHE", Value: "/deps/cache"},
-		{Name: "NODE_PATH", Value: "/deps/node_modules"},
-		{Name: "PATH", Value: "/deps/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr(setup),
-		StartCommand: "npm start",
-		Watch: &util.WatchConfig{
-			Paths:  []string{"."},
-			Ignore: []string{"node_modules"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"npm", "ca-certificates"},
-		SetupCommand: ptr(setup),
-		TestCommand:  ptr("npm test"),
-	}
-}
-
-func rubyDefaults(config *util.UcnConfig) {
-	runtimeDeps := []string{"ruby-bundler", "coreutils", "ca-certificates"}
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "BUNDLE_PATH", Value: "/deps"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr("bundle install\n"),
-		StartCommand: "bundle exec rackup -s webrick -o 0.0.0.0 -p ${PORT:-8080}",
-		Watch: &util.WatchConfig{
-			Paths:  []string{"."},
-			Ignore: []string{".bundle", "vendor"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"ruby-bundler", "ca-certificates"},
-		SetupCommand: ptr("bundle install\n"),
-		TestCommand:  ptr("bundle exec rspec"),
-	}
-}
-
-func pythonDefaults(config *util.UcnConfig, name string) {
-	runtimeDeps := []string{"python3-pip", "python3-venv"}
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "PYTHONPATH", Value: "src:/deps/site"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr("python3 -m pip download -d /deps --only-binary :all: '.[test]'\npython3 -m venv .venv\n.venv/bin/pip install -e '.[test]' --find-links /deps\n"),
-		StartCommand: ".venv/bin/" + name,
-		Watch: &util.WatchConfig{
-			Paths:  []string{"src", "tests", "pyproject.toml"},
-			Ignore: []string{".venv", ".pytest_cache", "__pycache__"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"ca-certificates"},
-		SetupCommand: ptr("python3 -m pip install --target /deps/site '.[test]'"),
-		TestCommand:  ptr("python3 -m pytest -v"),
-	}
 }

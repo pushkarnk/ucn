@@ -31,17 +31,17 @@ func TestDiscoverRockcrafts(t *testing.T) {
 	}))
 	defer server.Close()
 
-	refs, err := discoverRockcraftsFrom(server.URL, server.URL+"/raw/", "rockcraft.yaml")
+	refs, err := discoverRockcraftsFrom(server.URL, server.URL+"/raw/{{.Release}}/rockcraft.yaml", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []rockcraftRef{
-		{ToolchainVersion: "1.75", UbuntuVersion: "24.04", URL: server.URL + "/raw/1.75-24.04/rockcraft.yaml"},
-		{ToolchainVersion: "1.85", UbuntuVersion: "24.04", URL: server.URL + "/raw/1.85-24.04/rockcraft.yaml"},
-		{ToolchainVersion: "1.93", UbuntuVersion: "26.04", URL: server.URL + "/raw/1.93-26.04/rockcraft.yaml"},
-		{ToolchainVersion: "17", UbuntuVersion: "24.04", URL: server.URL + "/raw/17-24.04/rockcraft.yaml"},
-		{ToolchainVersion: "8.0", UbuntuVersion: "24.04", URL: server.URL + "/raw/8.0-24.04/rockcraft.yaml"},
-		{ToolchainVersion: "3.14", UbuntuVersion: "26.04", URL: server.URL + "/raw/3.14-26.04/rockcraft.yaml"},
+		{Release: "1.75-24.04", ToolchainVersion: "1.75", UbuntuVersion: "24.04", URL: server.URL + "/raw/1.75-24.04/rockcraft.yaml"},
+		{Release: "1.85-24.04", ToolchainVersion: "1.85", UbuntuVersion: "24.04", URL: server.URL + "/raw/1.85-24.04/rockcraft.yaml"},
+		{Release: "1.93-26.04", ToolchainVersion: "1.93", UbuntuVersion: "26.04", URL: server.URL + "/raw/1.93-26.04/rockcraft.yaml"},
+		{Release: "17-24.04", ToolchainVersion: "17", UbuntuVersion: "24.04", URL: server.URL + "/raw/17-24.04/rockcraft.yaml"},
+		{Release: "8.0-24.04", ToolchainVersion: "8.0", UbuntuVersion: "24.04", URL: server.URL + "/raw/8.0-24.04/rockcraft.yaml"},
+		{Release: "3.14-26.04", ToolchainVersion: "3.14", UbuntuVersion: "26.04", URL: server.URL + "/raw/3.14-26.04/rockcraft.yaml"},
 	}
 	if !reflect.DeepEqual(refs, want) {
 		t.Fatalf("refs = %#v, want %#v", refs, want)
@@ -110,6 +110,7 @@ func TestAdditionalToolchainDefaults(t *testing.T) {
 		{toolchain: "ruby", version: "3.2", wantDeps: []string{"ruby-bundler", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"ruby-bundler", "ca-certificates"}, wantTest: "bundle exec rspec"},
 		{toolchain: "node", version: "18", wantDeps: []string{"npm", "coreutils"}, wantBuildDeps: []string{"npm", "ca-certificates"}, wantTest: "npm test"},
 		{toolchain: "go", version: "1.22", wantDeps: []string{"golang-1.22-src"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "go test ./..."},
+		{toolchain: "golang", version: "1.22", wantDeps: []string{"golang-1.22-src"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "go test ./..."},
 		{toolchain: "php", version: "8.3", wantDeps: []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "ca-certificates"}, wantTest: "composer test"},
 	}
 	for _, test := range tests {
@@ -132,6 +133,82 @@ func TestAdditionalToolchainDefaults(t *testing.T) {
 				t.Fatalf("system-packages = %v, want %v", config.Test.BuildDeps, test.wantBuildDeps)
 			}
 		})
+	}
+}
+
+func TestCustomToolchainTemplate(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `[{"name":"9.6-24.04"}]`)
+	}))
+	defer server.Close()
+
+	dir := filepath.Join(t.TempDir(), "haskell-app")
+	templateDir := filepath.Join(dir, ".ucn", "toolchains")
+	if err := os.MkdirAll(templateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	template := `display-name: Haskell
+discovery:
+  type: branches
+  url: ` + server.URL + `
+rockcraft-url: ` + server.URL + `/{{.Release}}/rockcraft.yaml
+environment:
+  CABAL_DIR: /deps/cabal
+run:
+  system-packages:
+    - ghc-{{.ToolchainVersion}}
+  setup-command: cabal build
+  start-command: runhaskell {{.ProjectName}}.hs
+test:
+  system-packages:
+    - cabal-install
+  setup-command: cabal update
+  test-command: cabal test
+`
+	if err := os.WriteFile(filepath.Join(templateDir, "haskell.yaml"), []byte(template), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	oldWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chdir(oldWD); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	refs, err := discoverRockcrafts("haskell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) != 1 || refs[0].URL != server.URL+"/9.6-24.04/rockcraft.yaml" {
+		t.Fatalf("refs = %#v", refs)
+	}
+	var output bytes.Buffer
+	if err := initConfig(strings.NewReader("\n"), &output, dir, "haskell", refs); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "ucn.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config util.UcnConfig
+	if err := yaml.Unmarshal(data, &config); err != nil {
+		t.Fatal(err)
+	}
+	if config.Summary != "Haskell application" || config.Run.StartCommand != "runhaskell haskell-app.hs" {
+		t.Fatalf("unexpected custom defaults: %#v", config)
+	}
+	if !reflect.DeepEqual(config.Run.RuntimeDeps, []string{"ghc-9.6"}) {
+		t.Fatalf("system-packages = %v", config.Run.RuntimeDeps)
+	}
+	if len(config.Environment.Vars) != 1 || config.Environment.Vars[0].Name != "CABAL_DIR" {
+		t.Fatalf("environment = %#v", config.Environment.Vars)
 	}
 }
 

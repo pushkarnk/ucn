@@ -269,8 +269,8 @@ fi`)
 	return "dash"
 }
 
-func runtimeBuildScript(toolchain string) yamlBlockString {
-	build := yamlBlockString(`craftctl default
+func runtimeBuildScript() yamlBlockString {
+	return yamlBlockString(`craftctl default
 cd "$CRAFT_PART_INSTALL"
 # usrmerge: the base stages lib, bin, ... as symlinks into usr/, but
 # debs may still ship real top-level dirs; fold them in to match
@@ -278,17 +278,13 @@ for d in bin sbin lib lib32 lib64; do
   if [ -d "$d" ] && [ ! -L "$d" ] && [ -L "$CRAFT_STAGE/$d" ]; then
     mkdir -p "usr/$d" && cp -a "$d/." "usr/$d/" && rm -rf "$d"
   fi
-done`)
-	if toolchain != "dotnet" {
-		build += yamlBlockString(`
+done
 find . ! -type d | while read -r f; do
   if [ -e "$CRAFT_STAGE/$f" ] || [ -L "$CRAFT_STAGE/$f" ]; then rm -f "$f"; fi
 done
 for f in var/lock var/run; do
   if [ -e "$CRAFT_STAGE/$f" ] || [ -L "$CRAFT_STAGE/$f" ]; then rm -rf "$f"; fi
 done`)
-	}
-	return build
 }
 
 func createRockcraft(config util.UcnConfig) ([]byte, error) {
@@ -304,7 +300,7 @@ func createRockcraft(config util.UcnConfig) ([]byte, error) {
 
 	apt, snaps := splitDeps(config.Run.RuntimeDeps)
 	if len(apt) > 0 || len(snaps) > 0 {
-		runtimeBuild := runtimeBuildScript(*config.Toolchain)
+		runtimeBuild := runtimeBuildScript()
 		r.Parts.set("runtime-deps", part{
 			Plugin:        ptr("nil"),
 			After:         r.Parts.keys(),
@@ -321,9 +317,12 @@ func createRockcraft(config util.UcnConfig) ([]byte, error) {
 	override += "craftctl default\n" + organizeScript(r)
 	if shell != "" {
 		override += `
-mkdir -p "$CRAFT_PART_INSTALL/usr/bin" "$CRAFT_PART_INSTALL/bin"
+mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
 ln -sf ` + shell + ` "$CRAFT_PART_INSTALL/usr/bin/sh"
-ln -sf /usr/bin/` + shell + ` "$CRAFT_PART_INSTALL/bin/sh"`
+if [ ! -L "$CRAFT_STAGE/bin" ]; then
+  mkdir -p "$CRAFT_PART_INSTALL/bin"
+  ln -sf /usr/bin/` + shell + ` "$CRAFT_PART_INSTALL/bin/sh"
+fi`
 	}
 	overrideBuild := yamlBlockString(override)
 	r.Parts.set("app", part{
@@ -356,7 +355,7 @@ func createTestRockcraft(config util.UcnConfig) ([]byte, error) {
 	mergeEnvironment(&r, config)
 
 	apt, snaps := splitDeps(config.Run.RuntimeDeps)
-	runtimeBuild := runtimeBuildScript(*config.Toolchain)
+	runtimeBuild := runtimeBuildScript()
 	r.Parts.set("test-runtime", part{
 		Plugin:        ptr("nil"),
 		After:         r.Parts.keys(),
@@ -383,16 +382,23 @@ func createTestRockcraft(config util.UcnConfig) ([]byte, error) {
 	if testConfig.SetupCommand != nil {
 		setupCommand = *testConfig.SetupCommand
 	}
-	shell := ensureShell(&r)
+	shell := ""
+	// The Ubuntu base used by .NET already includes a shell.
+	if *config.Toolchain != "dotnet" {
+		shell = ensureShell(&r)
+	}
 	override := prefix.String() + setupCommand + "\n" + testCommand + `
 craftctl default
 if [ -d /deps ]; then mkdir -p "$CRAFT_PART_INSTALL/deps" && cp -a /deps/. "$CRAFT_PART_INSTALL/deps/"; fi
 ` + organizeScript(r)
 	if shell != "" {
 		override += `
-mkdir -p "$CRAFT_PART_INSTALL/usr/bin" "$CRAFT_PART_INSTALL/bin"
+mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
 ln -sf ` + shell + ` "$CRAFT_PART_INSTALL/usr/bin/sh"
-ln -sf /usr/bin/` + shell + ` "$CRAFT_PART_INSTALL/bin/sh"`
+if [ ! -L "$CRAFT_STAGE/bin" ]; then
+  mkdir -p "$CRAFT_PART_INSTALL/bin"
+  ln -sf /usr/bin/` + shell + ` "$CRAFT_PART_INSTALL/bin/sh"
+fi`
 	}
 	overrideBuild := yamlBlockString(override)
 	r.Parts.set("app", part{

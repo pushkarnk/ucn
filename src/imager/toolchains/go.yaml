@@ -1,0 +1,25 @@
+display-name: Go
+discovery:
+  type: directory
+  url: https://api.github.com/repos/canonical/golang-rock/contents/go-rock?ref=main
+rockcraft-url: https://raw.githubusercontent.com/canonical/golang-rock/main/go-rock/{{.Release}}/rockcraft.yaml
+environment:
+  GOMODCACHE: /deps/pkg/mod
+  GOCACHE: /tmp/go-build
+run:
+  system-packages:
+    - golang-{{.ToolchainVersion}}-src
+  setup-command: |
+    go mod download
+  start-command: go run .
+  watch:
+    paths:
+      - .
+    ignore:
+      - bin
+test:
+  system-packages:
+    - ca-certificates
+  setup-command: |
+    go mod download
+  test-command: go test ./...

@@ -228,6 +228,29 @@ func TestCleanRejectsMismatchedProjectName(t *testing.T) {
 	}
 }
 
+func TestInitRequiresToolchainSeparator(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "missing separator", args: []string{"ucn", "init", "go"}, want: "invalid arguments"},
+		{name: "missing toolchain", args: []string{"ucn", "init", "--"}, want: "invalid arguments"},
+		{name: "separator", args: []string{"ucn", "init", "--", "not-a-toolchain"}, want: `unsupported toolchain "not-a-toolchain"`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			oldArgs := os.Args
+			os.Args = test.args
+			defer func() { os.Args = oldArgs }()
+			err := run()
+			if err == nil || err.Error() != test.want {
+				t.Fatalf("run() error = %v, want %q", err, test.want)
+			}
+		})
+	}
+}
+
 func TestCleanWithoutConfigUsesDirectoryName(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "dotnet-sample")
 	if err := os.Mkdir(dir, 0o755); err != nil {

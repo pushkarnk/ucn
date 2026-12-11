@@ -4,85 +4,38 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 )
 
 type rockcraftRef struct {
+	Release          string
 	ToolchainVersion string
 	UbuntuVersion    string
 	URL              string
-}
-
-type toolchainSpec struct {
-	displayName string
-	listURL     string
-	rawBaseURL  string
-	filename    string
-}
-
-var toolchainSpecs = map[string]toolchainSpec{
-	"go": {
-		displayName: "Go",
-		listURL:     "https://api.github.com/repos/canonical/golang-rock/contents/go-rock?ref=main",
-		rawBaseURL:  "https://raw.githubusercontent.com/canonical/golang-rock/main/go-rock/",
-		filename:    "rockcraft.yaml",
-	},
-	"rust": {
-		displayName: "Rust",
-		listURL:     "https://api.github.com/repos/canonical/rust-rock/branches?per_page=100",
-		rawBaseURL:  "https://raw.githubusercontent.com/canonical/rust-rock/refs/heads/",
-		filename:    "rockcraft.yaml",
-	},
-	"java": {
-		displayName: "Java",
-		listURL:     "https://api.github.com/repos/canonical/jdk-rock/contents/jdk?ref=main",
-		rawBaseURL:  "https://raw.githubusercontent.com/canonical/jdk-rock/main/jdk/",
-		filename:    "rockcraft.yaml",
-	},
-	"dotnet": {
-		displayName: ".NET",
-		listURL:     "https://api.github.com/repos/pushkarnk/dotnet-rocks/contents/dotnet-sdk-chiseled?ref=main",
-		rawBaseURL:  "https://raw.githubusercontent.com/pushkarnk/dotnet-rocks/main/dotnet-sdk-chiseled/",
-		filename:    "rockcraft.yml",
-	},
-	"python": {
-		displayName: "Python",
-		listURL:     "https://api.github.com/repos/canonical/python-rock/branches?per_page=100",
-		rawBaseURL:  "https://raw.githubusercontent.com/canonical/python-rock/refs/heads/",
-		filename:    "rockcraft.yaml",
-	},
-	"ruby": {
-		displayName: "Ruby",
-		listURL:     "https://api.github.com/repos/canonical/ruby-rock/branches?per_page=100",
-		rawBaseURL:  "https://raw.githubusercontent.com/canonical/ruby-rock/refs/heads/",
-		filename:    "rockcraft.yaml",
-	},
-	"node": {
-		displayName: "Node.js",
-		listURL:     "https://api.github.com/repos/canonical/node-rock/branches?per_page=100",
-		rawBaseURL:  "https://raw.githubusercontent.com/canonical/node-rock/refs/heads/",
-		filename:    "rockcraft.yaml",
-	},
-	"php": {
-		displayName: "PHP",
-		listURL:     "https://api.github.com/repos/canonical/php-rock/branches?per_page=100",
-		rawBaseURL:  "https://raw.githubusercontent.com/canonical/php-rock/refs/heads/",
-		filename:    "rockcraft.yaml",
-	},
 }
 
 // ponytail: the first 100 branches is enough today; paginate if a repository grows past that.
 var releaseName = regexp.MustCompile(`^(\d+(?:\.\d+)?)-(24\.04|26\.04)$`)
 
 func discoverRockcrafts(toolchain string) ([]rockcraftRef, error) {
-	spec, ok := toolchainSpecs[toolchain]
-	if !ok {
-		return nil, fmt.Errorf("unsupported toolchain %q", toolchain)
+	spec, err := loadToolchainSpec(toolchain)
+	if err != nil {
+		return nil, err
 	}
-	return discoverRockcraftsFrom(spec.listURL, spec.rawBaseURL, spec.filename)
+	return discoverRockcraftsFrom(spec.Discovery.URL, spec.RockcraftURL, spec.Discovery.ReleasePattern)
 }
 
-func discoverRockcraftsFrom(listURL, rawBaseURL, filename string) ([]rockcraftRef, error) {
+func discoverRockcraftsFrom(listURL, rockcraftURL, releasePattern string) ([]rockcraftRef, error) {
+	pattern := releaseName
+	if releasePattern != "" {
+		var err error
+		pattern, err = regexp.Compile(releasePattern)
+		if err != nil {
+			return nil, err
+		}
+	}
 	response, err := http.Get(listURL)
 	if err != nil {
 		return nil, err
@@ -99,16 +52,31 @@ func discoverRockcraftsFrom(listURL, rawBaseURL, filename string) ([]rockcraftRe
 		return nil, err
 	}
 
+	projectName := ""
+	if cwd, err := os.Getwd(); err == nil {
+		projectName = filepath.Base(cwd)
+	}
 	var refs []rockcraftRef
 	for _, entry := range entries {
-		match := releaseName.FindStringSubmatch(entry.Name)
+		match := pattern.FindStringSubmatch(entry.Name)
 		if match == nil {
 			continue
 		}
-		refs = append(refs, rockcraftRef{
+		values := templateValues{
+			Release:          entry.Name,
 			ToolchainVersion: match[1],
 			UbuntuVersion:    match[2],
-			URL:              rawBaseURL + entry.Name + "/" + filename,
+			ProjectName:      projectName,
+		}
+		url, err := renderTemplate(rockcraftURL, values)
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, rockcraftRef{
+			Release:          entry.Name,
+			ToolchainVersion: match[1],
+			UbuntuVersion:    match[2],
+			URL:              url,
 		})
 	}
 	return refs, nil

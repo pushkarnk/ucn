@@ -1,0 +1,5 @@
+display-name: Rust
+discovery:
+  type: branches
+  url: https://api.github.com/repos/canonical/rust-rock/branches?per_page=100
+rockcraft-url: https://raw.githubusercontent.com/canonical/rust-rock/refs/heads/{{.Release}}/rockcraft.yaml

@@ -1,0 +1,30 @@
+display-name: Python
+discovery:
+  type: branches
+  url: https://api.github.com/repos/canonical/python-rock/branches?per_page=100
+rockcraft-url: https://raw.githubusercontent.com/canonical/python-rock/refs/heads/{{.Release}}/rockcraft.yaml
+environment:
+  PYTHONPATH: src:/deps/site
+run:
+  system-packages:
+    - python3-pip
+    - python3-venv
+  setup-command: |
+    python3 -m pip download -d /deps --only-binary :all: '.[test]'
+    python3 -m venv .venv
+    .venv/bin/pip install -e '.[test]' --find-links /deps
+  start-command: .venv/bin/{{.ProjectName}}
+  watch:
+    paths:
+      - src
+      - tests
+      - pyproject.toml
+    ignore:
+      - .venv
+      - .pytest_cache
+      - __pycache__
+test:
+  system-packages:
+    - ca-certificates
+  setup-command: python3 -m pip install --target /deps/site '.[test]'
+  test-command: python3 -m pytest -v

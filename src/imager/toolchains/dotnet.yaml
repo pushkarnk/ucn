@@ -1,0 +1,5 @@
+display-name: .NET
+discovery:
+  type: directory
+  url: https://api.github.com/repos/pushkarnk/dotnet-rocks/contents/dotnet-sdk-chiseled?ref=main
+rockcraft-url: https://raw.githubusercontent.com/pushkarnk/dotnet-rocks/main/dotnet-sdk-chiseled/{{.Release}}/rockcraft.yml

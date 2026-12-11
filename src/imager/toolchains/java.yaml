@@ -1,0 +1,5 @@
+display-name: Java
+discovery:
+  type: directory
+  url: https://api.github.com/repos/canonical/jdk-rock/contents/jdk?ref=main
+rockcraft-url: https://raw.githubusercontent.com/canonical/jdk-rock/main/jdk/{{.Release}}/rockcraft.yaml
