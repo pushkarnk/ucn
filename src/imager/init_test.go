@@ -109,6 +109,7 @@ func TestAdditionalToolchainDefaults(t *testing.T) {
 		{toolchain: "python", version: "3.12", wantDeps: []string{"python3-pip", "python3-venv"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "python3 -m pytest -v"},
 		{toolchain: "ruby", version: "3.2", wantDeps: []string{"ruby-bundler", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"ruby-bundler", "ca-certificates"}, wantTest: "bundle exec rspec"},
 		{toolchain: "node", version: "18", wantDeps: []string{"npm", "coreutils"}, wantBuildDeps: []string{"npm", "ca-certificates"}, wantTest: "npm test"},
+		{toolchain: "go", version: "1.22", wantDeps: []string{"golang-1.22-src"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "go test ./..."},
 	}
 	for _, test := range tests {
 		t.Run(test.toolchain, func(t *testing.T) {

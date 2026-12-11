@@ -21,6 +21,12 @@ type toolchainSpec struct {
 }
 
 var toolchainSpecs = map[string]toolchainSpec{
+	"go": {
+		displayName: "Go",
+		listURL:     "https://api.github.com/repos/canonical/golang-rock/contents/go-rock?ref=main",
+		rawBaseURL:  "https://raw.githubusercontent.com/canonical/golang-rock/main/go-rock/",
+		filename:    "rockcraft.yaml",
+	},
 	"rust": {
 		displayName: "Rust",
 		listURL:     "https://api.github.com/repos/canonical/rust-rock/branches?per_page=100",

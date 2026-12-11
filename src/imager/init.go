@@ -118,6 +118,8 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 	}
 
 	switch toolchain {
+	case "go":
+		goDefaults(&config, ref)
 	case "rust":
 		rustDefaults(&config, ref)
 	case "java":
@@ -144,6 +146,28 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 		return util.UcnConfig{}, fmt.Errorf("unsupported toolchain %q", toolchain)
 	}
 	return config, nil
+}
+
+func goDefaults(config *util.UcnConfig, ref rockcraftRef) {
+	config.Environment = util.EnvVars{Vars: []util.EnvVar{
+		{Name: "GOMODCACHE", Value: "/deps/pkg/mod"},
+		{Name: "GOCACHE", Value: "/tmp/go-build"},
+	}}
+	// Restore standard-library test fixtures pruned by the Go rock.
+	config.Run = util.RunConfig{
+		RuntimeDeps:  []string{"golang-" + ref.ToolchainVersion + "-src"},
+		SetupCommand: ptr("go mod download\n"),
+		StartCommand: "go run .",
+		Watch: &util.WatchConfig{
+			Paths:  []string{"."},
+			Ignore: []string{"bin"},
+		},
+	}
+	config.Test = &util.TestConfig{
+		BuildDeps:    []string{"ca-certificates"},
+		SetupCommand: ptr("go mod download\n"),
+		TestCommand:  ptr("go test ./..."),
+	}
 }
 
 func rustDefaults(config *util.UcnConfig, ref rockcraftRef) {
