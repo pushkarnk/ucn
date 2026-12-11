@@ -6,6 +6,26 @@ import (
 	"testing"
 )
 
+func setStdin(t *testing.T, input string) {
+	t.Helper()
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.WriteString(input); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	oldStdin := os.Stdin
+	os.Stdin = reader
+	t.Cleanup(func() {
+		os.Stdin = oldStdin
+		reader.Close()
+	})
+}
+
 func TestCleanCommands(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -32,6 +52,13 @@ func TestCleanCommands(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
 					t.Fatal(err)
 				}
+			}
+			if test.target == "" {
+				config := []byte("name: app\nversion: \"0.1\"\n")
+				if err := os.WriteFile(filepath.Join(dir, "ucn.yaml"), config, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				setStdin(t, "app\n")
 			}
 			oldWD, err := os.Getwd()
 			if err != nil {
@@ -126,6 +153,9 @@ fi
 			if err := os.WriteFile(filepath.Join(dir, "ucn.yaml"), config, 0o644); err != nil {
 				t.Fatal(err)
 			}
+			if test.target == "" {
+				setStdin(t, "app\n")
+			}
 			t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 			t.Setenv("UCN_DOCKER_LOG", logPath)
 			t.Setenv("UCN_LXC_LOG", lxcLogPath)
@@ -160,6 +190,41 @@ fi
 				t.Fatalf("lxc commands =\n%s\nwant:\n%s", data, test.wantLXC)
 			}
 		})
+	}
+}
+
+func TestCleanRejectsMismatchedProjectName(t *testing.T) {
+	dir := t.TempDir()
+	config := []byte("name: app\nversion: \"0.1\"\n")
+	if err := os.WriteFile(filepath.Join(dir, "ucn.yaml"), config, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"rockcraft.yaml", "app_0.1_amd64.rock"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chdir(oldWD); err != nil {
+			t.Error(err)
+		}
+	}()
+	setStdin(t, "other\n")
+
+	if err := clean(""); err == nil {
+		t.Fatal("clean succeeded with a mismatched project name")
+	}
+	for _, name := range []string{"ucn.yaml", "rockcraft.yaml", "app_0.1_amd64.rock"} {
+		if _, err := os.Stat(name); err != nil {
+			t.Errorf("%s was deleted after rejected confirmation: %v", name, err)
+		}
 	}
 }
 

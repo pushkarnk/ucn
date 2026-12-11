@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,6 +57,18 @@ func cleanRockcraftInstances(target, name string) error {
 	return nil
 }
 
+func confirmClean(in io.Reader, name string) error {
+	fmt.Fprintf(os.Stderr, "Type the project name %q to confirm deletion: ", name)
+	answer, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return fmt.Errorf("reading clean confirmation: %w", err)
+	}
+	if strings.TrimSpace(answer) != name {
+		return errors.New("project name did not match; clean aborted")
+	}
+	return nil
+}
+
 func clean(target string) error {
 	if target == "" {
 		util.Logf("warn", "clean", "This will delete ucn.yaml, rockcraft.yaml, all .rock files, both Docker images, and Rockcraft instances")
@@ -63,6 +77,18 @@ func clean(target string) error {
 	}
 	config, configErr := util.ParseConfig()
 	if target == "" {
+		if configErr != nil {
+			if !errors.Is(configErr, os.ErrNotExist) {
+				return configErr
+			}
+		} else {
+			if config.Name == "" {
+				return errors.New("cannot confirm clean: ucn.yaml has no project name")
+			}
+			if err := confirmClean(os.Stdin, config.Name); err != nil {
+				return err
+			}
+		}
 		if err := removeIfExists("ucn.yaml"); err != nil {
 			return err
 		}
