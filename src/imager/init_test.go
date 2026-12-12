@@ -106,9 +106,10 @@ func TestAdditionalToolchainDefaults(t *testing.T) {
 		wantTest      string
 	}{
 		{toolchain: "dotnet", version: "8.0", wantDeps: []string{"dotnet8", "aspnetcore-runtime-8.0"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "dotnet test --no-restore"},
-		{toolchain: "python", version: "3.12", wantDeps: []string{"python3-pip", "python3-venv"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "python3 -m pytest -v"},
+		{toolchain: "python-pip", version: "3.12", wantDeps: []string{"python3-pip", "python3-venv"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "python3 -m pytest -v"},
 		{toolchain: "ruby", version: "3.2", wantDeps: []string{"ruby-bundler", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"ruby-bundler", "ca-certificates"}, wantTest: "bundle exec rspec"},
-		{toolchain: "node", version: "18", wantDeps: []string{"npm", "coreutils"}, wantBuildDeps: []string{"npm", "ca-certificates"}, wantTest: "npm test"},
+		{toolchain: "node-npm", version: "18", wantDeps: []string{"npm", "coreutils"}, wantBuildDeps: []string{"npm", "ca-certificates"}, wantTest: "npm test"},
+		{toolchain: "rust", version: "1.75", wantDeps: []string{"cargo", "rustc", "gcc"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "cargo test --offline"},
 		{toolchain: "go", version: "1.22", wantDeps: []string{"golang-1.22-src"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "go test ./..."},
 		{toolchain: "golang", version: "1.22", wantDeps: []string{"golang-1.22-src"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "go test ./..."},
 		{toolchain: "php", version: "8.3", wantDeps: []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"composer", "php-zip", "php-intl", "php-mbstring", "php-curl", "unzip", "ca-certificates"}, wantTest: "composer test"},
@@ -212,64 +213,42 @@ test:
 	}
 }
 
-func TestJavaBuildSystemDefaults(t *testing.T) {
+func TestJavaToolchainDefaults(t *testing.T) {
 	tests := []struct {
-		name         string
-		buildFile    string
-		wrapper      bool
-		wantDeps     []string
-		wantRunSetup string
-		wantStart    string
-		wantTest     string
+		toolchain     string
+		wantDeps      []string
+		wantRunSetup  string
+		wantStart     string
+		wantTest      string
+		wantBuildFile string
 	}{
 		{
-			name:         "maven",
-			buildFile:    "pom.xml",
-			wantDeps:     []string{"maven"},
-			wantRunSetup: "mvn -B -Dmaven.repo.local=/deps package\n",
-			wantStart:    "mvn -B -Dmaven.repo.local=/deps -o package -DskipTests",
-			wantTest:     "mvn -B -Dmaven.repo.local=/deps -o test",
+			toolchain:     "java-maven",
+			wantDeps:      []string{"maven"},
+			wantRunSetup:  "mvn -B -Dmaven.repo.local=/deps package\n",
+			wantStart:     "mvn -B -Dmaven.repo.local=/deps -o package -DskipTests",
+			wantTest:      "mvn -B -Dmaven.repo.local=/deps -o test",
+			wantBuildFile: "pom.xml",
 		},
 		{
-			name:         "gradle wrapper",
-			buildFile:    "build.gradle",
-			wrapper:      true,
-			wantDeps:     []string{},
-			wantRunSetup: "./gradlew -g /deps --no-daemon test\n",
-			wantStart:    "./gradlew -g /deps --no-daemon --offline run",
-			wantTest:     "./gradlew -g /deps --no-daemon --offline cleanTest test",
-		},
-		{
-			name:         "gradle kotlin without wrapper",
-			buildFile:    "build.gradle.kts",
-			wantDeps:     []string{"gradle"},
-			wantRunSetup: "gradle -g /deps --no-daemon test\n",
-			wantStart:    "gradle -g /deps --no-daemon --offline run",
-			wantTest:     "gradle -g /deps --no-daemon --offline cleanTest test",
+			toolchain:     "java-gradle",
+			wantDeps:      []string{},
+			wantRunSetup:  "./gradlew -g /deps --no-daemon test\n",
+			wantStart:     "./gradlew -g /deps --no-daemon --offline run",
+			wantTest:      "./gradlew -g /deps --no-daemon --offline cleanTest test",
+			wantBuildFile: "build.gradle",
 		},
 	}
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			dir := t.TempDir()
-			if err := os.WriteFile(filepath.Join(dir, test.buildFile), nil, 0o644); err != nil {
-				t.Fatal(err)
-			}
-			if test.wrapper {
-				if err := os.WriteFile(filepath.Join(dir, "gradlew"), nil, 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
-			config, err := defaultConfig("java", dir, rockcraftRef{ToolchainVersion: "21", UbuntuVersion: "24.04"})
+		t.Run(test.toolchain, func(t *testing.T) {
+			config, err := defaultConfig(test.toolchain, t.TempDir(), rockcraftRef{ToolchainVersion: "21", UbuntuVersion: "24.04"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(config.Run.RuntimeDeps, test.wantDeps) {
 				t.Fatalf("system-packages = %v, want %v", config.Run.RuntimeDeps, test.wantDeps)
 			}
-			if config.Run.SetupCommand == nil || strings.Contains(*config.Run.SetupCommand, "apt install") {
-				t.Fatalf("runtime setup contains package installation: %#v", config.Run.SetupCommand)
-			}
-			if *config.Run.SetupCommand != test.wantRunSetup {
+			if config.Run.SetupCommand == nil || *config.Run.SetupCommand != test.wantRunSetup {
 				t.Fatalf("run setup = %q, want %q", *config.Run.SetupCommand, test.wantRunSetup)
 			}
 			if !strings.Contains(config.Run.StartCommand, test.wantStart) {
@@ -281,17 +260,10 @@ func TestJavaBuildSystemDefaults(t *testing.T) {
 			if config.Test.SetupCommand == nil || strings.Contains(*config.Test.SetupCommand, "skipTests") {
 				t.Fatalf("test setup does not populate test dependencies: %#v", config.Test.SetupCommand)
 			}
-			if config.Run.Watch == nil || !reflect.DeepEqual(config.Run.Watch.Paths, []string{"src", test.buildFile}) {
+			if config.Run.Watch == nil || !reflect.DeepEqual(config.Run.Watch.Paths, []string{"src", test.wantBuildFile}) {
 				t.Fatalf("watch paths = %#v", config.Run.Watch)
 			}
 		})
-	}
-}
-
-func TestJavaBuildSystemRequired(t *testing.T) {
-	_, err := defaultConfig("java", t.TempDir(), rockcraftRef{ToolchainVersion: "21", UbuntuVersion: "24.04"})
-	if err == nil || !strings.Contains(err.Error(), "cannot detect Java build system") {
-		t.Fatalf("error = %v", err)
 	}
 }
 

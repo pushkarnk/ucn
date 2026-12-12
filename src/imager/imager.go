@@ -292,6 +292,10 @@ func createRockcraft(config util.UcnConfig) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	spec, err := loadToolchainSpec(*config.Toolchain)
+	if err != nil {
+		return nil, err
+	}
 	r.Name = config.Name
 	r.Version = ptr(config.Version)
 	clearAdoptInfo(&r)
@@ -310,9 +314,9 @@ func createRockcraft(config util.UcnConfig) ([]byte, error) {
 		})
 	}
 	shell := ensureShell(&r)
-	override := ""
-	if config.Toolchain != nil && *config.Toolchain == "java" {
-		override = "apt update\napt install -y ca-certificates ca-certificates-java\nupdate-ca-certificates -f\n"
+	override := spec.AppBuildPrefix
+	if override != "" && !strings.HasSuffix(override, "\n") {
+		override += "\n"
 	}
 	override += "craftctl default\n" + organizeScript(r)
 	if shell != "" {

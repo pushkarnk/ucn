@@ -3,3 +3,25 @@ discovery:
   type: directory
   url: https://api.github.com/repos/pushkarnk/dotnet-rocks/contents/dotnet-sdk-chiseled?ref=main
 rockcraft-url: https://raw.githubusercontent.com/pushkarnk/dotnet-rocks/main/dotnet-sdk-chiseled/{{.Release}}/rockcraft.yml
+environment:
+  NUGET_PACKAGES: /deps
+  DOTNET_ROOT: /usr/lib/dotnet
+run:
+  system-packages:
+    - dotnet{{.ToolchainMajor}}
+    - aspnetcore-runtime-{{.ToolchainVersion}}
+  setup-command: |
+    dotnet restore
+  start-command: dotnet run --project {{.PascalProjectName}} --no-restore
+  watch:
+    paths:
+      - .
+    ignore:
+      - bin
+      - obj
+test:
+  system-packages:
+    - ca-certificates
+  setup-command: |
+    dotnet restore
+  test-command: dotnet test --no-restore

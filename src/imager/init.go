@@ -120,178 +120,25 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 		Toolchain:        ptr(toolchain),
 		ToolchainVersion: ptr(ref.ToolchainVersion),
 	}
-
-	if spec.Run != nil {
-		release := ref.Release
-		if release == "" {
-			release = ref.ToolchainVersion + "-" + ref.UbuntuVersion
-		}
-		rendered, err := spec.render(templateValues{
-			Release:          release,
-			ToolchainVersion: ref.ToolchainVersion,
-			UbuntuVersion:    ref.UbuntuVersion,
-			ProjectName:      name,
-		})
-		if err != nil {
-			return util.UcnConfig{}, err
-		}
-		config.Environment = rendered.Environment
-		config.Run = *rendered.Run
-		config.Test = rendered.Test
-		return config, nil
+	if spec.Run == nil {
+		return util.UcnConfig{}, fmt.Errorf("toolchain template %q requires run defaults", toolchain)
 	}
 
-	switch toolchain {
-	case "rust":
-		rustDefaults(&config, ref)
-	case "java":
-		buildFile, err := detectJavaBuildFile(dir)
-		if err != nil {
-			return util.UcnConfig{}, err
-		}
-		if buildFile == "pom.xml" {
-			util.Logf("info", "imager", "Detected Maven project (%s)", buildFile)
-			mavenDefaults(&config, name, ref)
-		} else {
-			util.Logf("info", "imager", "Detected Gradle project (%s)", buildFile)
-			gradleDefaults(&config, dir, buildFile, ref)
-		}
-	case "dotnet":
-		dotnetDefaults(&config, dir, name, ref)
-	default:
-		return util.UcnConfig{}, fmt.Errorf("unsupported toolchain %q", toolchain)
+	release := ref.Release
+	if release == "" {
+		release = ref.ToolchainVersion + "-" + ref.UbuntuVersion
 	}
+	rendered, err := spec.render(templateValues{
+		Release:          release,
+		ToolchainVersion: ref.ToolchainVersion,
+		UbuntuVersion:    ref.UbuntuVersion,
+		ProjectName:      name,
+	})
+	if err != nil {
+		return util.UcnConfig{}, err
+	}
+	config.Environment = rendered.Environment
+	config.Run = *rendered.Run
+	config.Test = rendered.Test
 	return config, nil
-}
-
-func rustDefaults(config *util.UcnConfig, ref rockcraftRef) {
-	runtimeDeps := []string{"cargo", "rustc", "gcc"}
-	if ref.ToolchainVersion != "1.75" {
-		runtimeDeps[0] += "-" + ref.ToolchainVersion
-		runtimeDeps[1] += "-" + ref.ToolchainVersion
-	}
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "CARGO_HOME", Value: "/deps"},
-		{Name: "CARGO_TARGET_DIR", Value: "/tmp/target"},
-		{Name: "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", Value: "gcc"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr("apt update\napt install -y ca-certificates gcc\ncargo fetch\n"),
-		StartCommand: "cargo run --offline",
-		Watch: &util.WatchConfig{
-			Paths:  []string{"src", "Cargo.toml"},
-			Ignore: []string{"target"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"ca-certificates"},
-		SetupCommand: ptr("cargo fetch\n"),
-		TestCommand:  ptr("cargo test --offline"),
-	}
-}
-
-func detectJavaBuildFile(dir string) (string, error) {
-	for _, name := range []string{"pom.xml", "build.gradle", "build.gradle.kts"} {
-		_, err := os.Stat(filepath.Join(dir, name))
-		if err == nil {
-			return name, nil
-		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", err
-		}
-	}
-	return "", errors.New("cannot detect Java build system: expected pom.xml, build.gradle, or build.gradle.kts")
-}
-
-func mavenDefaults(config *util.UcnConfig, name string, ref rockcraftRef) {
-	javaHome := "/usr/lib/jvm/java-" + ref.ToolchainVersion + "-openjdk-amd64"
-	runtimeDeps := []string{"maven"}
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "JAVA_HOME", Value: javaHome},
-		{Name: "PATH", Value: "/usr/share/maven/bin/:" + javaHome + "/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr("mvn -B -Dmaven.repo.local=/deps package\n"),
-		StartCommand: "mvn -B -Dmaven.repo.local=/deps -o package -DskipTests\njava -cp target/" + name + ".jar com.example.App",
-		Watch: &util.WatchConfig{
-			Paths:  []string{"src", "pom.xml"},
-			Ignore: []string{"target"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"maven", "ca-certificates", "ca-certificates-java"},
-		SetupCommand: ptr("mvn -B -Dmaven.repo.local=/deps test\n"),
-		TestCommand:  ptr("mvn -B -Dmaven.repo.local=/deps -o test"),
-	}
-}
-
-func gradleDefaults(config *util.UcnConfig, dir, buildFile string, ref rockcraftRef) {
-	gradle := "gradle"
-	if _, err := os.Stat(filepath.Join(dir, "gradlew")); err == nil {
-		gradle = "./gradlew"
-	}
-	javaHome := "/usr/lib/jvm/java-" + ref.ToolchainVersion + "-openjdk-amd64"
-	runtimeDeps := []string{}
-	buildDeps := []string{"ca-certificates", "ca-certificates-java"}
-	if gradle == "gradle" {
-		runtimeDeps = []string{"gradle"}
-		buildDeps = append([]string{"gradle"}, buildDeps...)
-	}
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "JAVA_HOME", Value: javaHome},
-		{Name: "GRADLE_USER_HOME", Value: "/deps"},
-		{Name: "PATH", Value: javaHome + "/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr(gradle + " -g /deps --no-daemon test\n"),
-		StartCommand: gradle + " -g /deps --no-daemon --offline run",
-		Watch: &util.WatchConfig{
-			Paths:  []string{"src", buildFile},
-			Ignore: []string{"build", ".gradle"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    buildDeps,
-		SetupCommand: ptr(gradle + " -g /deps --no-daemon test\n"),
-		TestCommand:  ptr(gradle + " -g /deps --no-daemon --offline cleanTest test"),
-	}
-}
-
-func dotnetDefaults(config *util.UcnConfig, dir, name string, ref rockcraftRef) {
-	major := strings.Split(ref.ToolchainVersion, ".")[0]
-	startCommand := "dotnet run --no-restore"
-	if projects, _ := filepath.Glob(filepath.Join(dir, "*.csproj")); len(projects) == 0 {
-		startCommand = "dotnet run --project " + dotnetProjectName(name) + " --no-restore"
-	}
-	runtimeDeps := []string{"dotnet" + major, "aspnetcore-runtime-" + ref.ToolchainVersion}
-	config.Environment = util.EnvVars{Vars: []util.EnvVar{
-		{Name: "NUGET_PACKAGES", Value: "/deps"},
-		{Name: "DOTNET_ROOT", Value: "/usr/lib/dotnet"},
-	}}
-	config.Run = util.RunConfig{
-		RuntimeDeps:  runtimeDeps,
-		SetupCommand: ptr("dotnet restore\n"),
-		StartCommand: startCommand,
-		Watch: &util.WatchConfig{
-			Paths:  []string{"."},
-			Ignore: []string{"bin", "obj"},
-		},
-	}
-	config.Test = &util.TestConfig{
-		BuildDeps:    []string{"ca-certificates"},
-		SetupCommand: ptr("dotnet restore\n"),
-		TestCommand:  ptr("dotnet test --no-restore"),
-	}
-}
-
-func dotnetProjectName(name string) string {
-	var project strings.Builder
-	for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' }) {
-		project.WriteString(strings.ToUpper(part[:1]))
-		project.WriteString(part[1:])
-	}
-	return project.String()
 }

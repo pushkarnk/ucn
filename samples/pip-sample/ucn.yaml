@@ -2,7 +2,7 @@ name: pip-sample
 version: "0.1"
 summary: Python application
 ubuntu-version: "26.04"
-toolchain: python
+toolchain: python-pip
 toolchain-version: "3.14"
 environment:
     PYTHONPATH: src:/deps/site

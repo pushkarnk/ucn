@@ -1,8 +1,8 @@
 name: maven-sample
 version: "0.1"
-summary: Java application
+summary: Java Maven application
 ubuntu-version: "26.04"
-toolchain: java
+toolchain: java-maven
 toolchain-version: "25"
 environment:
     JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64

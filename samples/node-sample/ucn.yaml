@@ -2,7 +2,7 @@ name: node-sample
 version: "0.1"
 summary: Node.js application
 ubuntu-version: "26.04"
-toolchain: node
+toolchain: node-npm
 toolchain-version: "22"
 environment:
     NODE_PATH: /deps/node_modules

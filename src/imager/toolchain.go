@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"text/template"
 
 	"github.com/pushkarnk/ucn/src/util"
@@ -24,13 +25,14 @@ type discoverySpec struct {
 }
 
 type toolchainSpec struct {
-	DisplayName  string           `yaml:"display-name"`
-	Discovery    discoverySpec    `yaml:"discovery"`
-	RockcraftURL string           `yaml:"rockcraft-url"`
-	Environment  util.EnvVars     `yaml:"environment,omitempty"`
-	Run          *util.RunConfig  `yaml:"run,omitempty"`
-	Test         *util.TestConfig `yaml:"test,omitempty"`
-	raw          []byte           `yaml:"-"`
+	DisplayName    string           `yaml:"display-name"`
+	Discovery      discoverySpec    `yaml:"discovery"`
+	RockcraftURL   string           `yaml:"rockcraft-url"`
+	AppBuildPrefix string           `yaml:"app-build-prefix,omitempty"`
+	Environment    util.EnvVars     `yaml:"environment,omitempty"`
+	Run            *util.RunConfig  `yaml:"run,omitempty"`
+	Test           *util.TestConfig `yaml:"test,omitempty"`
+	raw            []byte           `yaml:"-"`
 }
 
 type templateValues struct {
@@ -38,6 +40,19 @@ type templateValues struct {
 	ToolchainVersion string
 	UbuntuVersion    string
 	ProjectName      string
+}
+
+func (v templateValues) ToolchainMajor() string {
+	return strings.SplitN(v.ToolchainVersion, ".", 2)[0]
+}
+
+func (v templateValues) PascalProjectName() string {
+	var project strings.Builder
+	for _, part := range strings.FieldsFunc(v.ProjectName, func(r rune) bool { return r == '-' || r == '_' }) {
+		project.WriteString(strings.ToUpper(part[:1]))
+		project.WriteString(part[1:])
+	}
+	return project.String()
 }
 
 func loadToolchainSpec(toolchain string) (toolchainSpec, error) {

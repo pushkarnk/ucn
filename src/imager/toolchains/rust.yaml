@@ -3,3 +3,29 @@ discovery:
   type: branches
   url: https://api.github.com/repos/canonical/rust-rock/branches?per_page=100
 rockcraft-url: https://raw.githubusercontent.com/canonical/rust-rock/refs/heads/{{.Release}}/rockcraft.yaml
+environment:
+  CARGO_HOME: /deps
+  CARGO_TARGET_DIR: /tmp/target
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: gcc
+run:
+  system-packages:
+    - cargo{{if ne .ToolchainVersion "1.75"}}-{{.ToolchainVersion}}{{end}}
+    - rustc{{if ne .ToolchainVersion "1.75"}}-{{.ToolchainVersion}}{{end}}
+    - gcc
+  setup-command: |
+    apt update
+    apt install -y ca-certificates gcc
+    cargo fetch
+  start-command: cargo run --offline
+  watch:
+    paths:
+      - src
+      - Cargo.toml
+    ignore:
+      - target
+test:
+  system-packages:
+    - ca-certificates
+  setup-command: |
+    cargo fetch
+  test-command: cargo test --offline

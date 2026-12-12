@@ -1,0 +1,34 @@
+display-name: Java Maven
+discovery:
+  type: directory
+  url: https://api.github.com/repos/canonical/jdk-rock/contents/jdk?ref=main
+rockcraft-url: https://raw.githubusercontent.com/canonical/jdk-rock/main/jdk/{{.Release}}/rockcraft.yaml
+app-build-prefix: |
+  apt update
+  apt install -y ca-certificates ca-certificates-java
+  update-ca-certificates -f
+environment:
+  JAVA_HOME: /usr/lib/jvm/java-{{.ToolchainVersion}}-openjdk-amd64
+  PATH: /usr/share/maven/bin/:/usr/lib/jvm/java-{{.ToolchainVersion}}-openjdk-amd64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+run:
+  system-packages:
+    - maven
+  setup-command: |
+    mvn -B -Dmaven.repo.local=/deps package
+  start-command: |-
+    mvn -B -Dmaven.repo.local=/deps -o package -DskipTests
+    java -cp target/{{.ProjectName}}.jar com.example.App
+  watch:
+    paths:
+      - src
+      - pom.xml
+    ignore:
+      - target
+test:
+  system-packages:
+    - maven
+    - ca-certificates
+    - ca-certificates-java
+  setup-command: |
+    mvn -B -Dmaven.repo.local=/deps test
+  test-command: mvn -B -Dmaven.repo.local=/deps -o test

@@ -153,7 +153,7 @@ func run() error {
 	}
 	if os.Args[1] == "init" {
 		if len(os.Args) != 4 || os.Args[2] != "--" {
-			fmt.Fprintf(os.Stderr, "Usage: %s init -- <rust|go|golang|java|dotnet|python|ruby|node|php>\n", os.Args[0])
+			fmt.Fprintf(os.Stderr, "Usage: %s init -- <rust|go|golang|java-maven|java-gradle|dotnet|python-pip|ruby|node-npm|php>\n", os.Args[0])
 			return errors.New("invalid arguments")
 		}
 		return imager.InitConfig(os.Args[3])
