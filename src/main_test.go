@@ -88,7 +88,7 @@ func TestCleanCommands(t *testing.T) {
 				t.Fatal(runErr)
 			}
 			want := map[string]bool{
-				"ucn.yaml":                test.target != "",
+				"ucn.yaml":                true,
 				"rockcraft.yaml":          false,
 				"app_0.1_amd64.rock":      test.target == "test",
 				"app-test_0.1_amd64.rock": test.target == "run",

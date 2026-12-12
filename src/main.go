@@ -71,7 +71,7 @@ func confirmClean(in io.Reader, name string) error {
 
 func clean(target string) error {
 	if target == "" {
-		util.Logf("warn", "clean", "This will delete ucn.yaml, rockcraft.yaml, all .rock files, both Docker images, and Rockcraft instances")
+		util.Logf("warn", "clean", "This will delete rockcraft.yaml, all .rock files, both Docker images, and Rockcraft instances")
 	} else {
 		util.Logf("warn", "clean", "This will delete rockcraft.yaml, %s .rock files, the %s Docker image, and %s Rockcraft instances", target, target, target)
 	}
@@ -88,9 +88,6 @@ func clean(target string) error {
 			if err := confirmClean(os.Stdin, config.Name); err != nil {
 				return err
 			}
-		}
-		if err := removeIfExists("ucn.yaml"); err != nil {
-			return err
 		}
 	}
 	if err := removeIfExists("rockcraft.yaml"); err != nil {
