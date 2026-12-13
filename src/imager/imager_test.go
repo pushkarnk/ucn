@@ -1,12 +1,16 @@
 package imager
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/pushkarnk/ucn/src/util"
 	"gopkg.in/yaml.v3"
 )
 
@@ -108,6 +112,144 @@ func TestClearAdoptInfo(t *testing.T) {
 	part := r.Parts.entries[0].value
 	if part.Plugin == nil || *part.Plugin != "nil" || part.OverrideBuild != nil {
 		t.Fatalf("metadata part was not disabled: %#v", part)
+	}
+}
+
+func TestCreateDeployRockcraftAppendsOnlyApp(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/1.0-24.04/rockcraft.yaml" {
+			io.WriteString(w, `[{"name":"1.0-24.04"}]`)
+			return
+		}
+		io.WriteString(w, `name: base
+base: bare
+build-base: ubuntu@24.04
+version: "1"
+summary: base runtime
+description: base runtime
+services:
+  runtime:
+    override: replace
+    startup: enabled
+    command: /usr/bin/runtime
+    working-dir: /
+platforms:
+  amd64: null
+parts:
+  runtime:
+    plugin: nil
+    stage-packages: [base-files_base]
+  manifest:
+    plugin: nil
+    stage-snaps: [example-snap]
+run-user: _daemon_
+`)
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	templateDir := filepath.Join(dir, ".ucn", "toolchains")
+	if err := os.MkdirAll(templateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	template := `display-name: Deploy test
+discovery:
+  type: branches
+  url: ` + server.URL + `
+rockcraft-url: ` + server.URL + `/{{.Release}}/rockcraft.yaml
+app-build-prefix: apt update && apt install -y must-not-run
+`
+	if err := os.WriteFile(filepath.Join(templateDir, "deploy-test.yaml"), []byte(template), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chdir(oldWD); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	data, err := createDeployRockcraft(util.UcnConfig{
+		Name:             "demo",
+		Version:          "0.1",
+		UbuntuVersion:    "24.04",
+		Toolchain:        ptr("deploy-test"),
+		ToolchainVersion: ptr("1.0"),
+		Deploy: &util.DeployConfig{
+			BuildDeps:    []string{"gcc", "snap:go"},
+			BuildCommand: ptr("go build -o demo ."),
+			StartCommand: "/app/demo",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r rockcraft
+	if err := yaml.Unmarshal(data, &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Name != "demo-deploy" || r.Version == nil || *r.Version != "0.1" {
+		t.Fatalf("unexpected deploy identity: %s %v", r.Name, r.Version)
+	}
+	if got, want := r.Parts.keys(), []string{"runtime", "manifest", "app"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("parts = %v, want %v", got, want)
+	}
+	if got := r.Parts.entries[0].value.StagePackages; !reflect.DeepEqual(got, []string{"base-files_base"}) {
+		t.Fatalf("base runtime changed: %v", got)
+	}
+	if got := r.Parts.entries[1].value.StageSnaps; !reflect.DeepEqual(got, []string{"example-snap"}) {
+		t.Fatalf("base manifest changed: %v", got)
+	}
+
+	app := r.Parts.entries[2].value
+	if len(app.StagePackages) != 0 || len(app.StageSnaps) != 0 {
+		t.Fatalf("deploy app stages dependencies: %#v", app)
+	}
+	if !reflect.DeepEqual(app.BuildPackages, []string{"gcc"}) || !reflect.DeepEqual(app.BuildSnaps, []string{"go"}) {
+		t.Fatalf("build dependencies = %v, %v", app.BuildPackages, app.BuildSnaps)
+	}
+	if !reflect.DeepEqual(app.After, []string{"runtime", "manifest"}) {
+		t.Fatalf("app after = %v", app.After)
+	}
+	if app.OverrideBuild == nil {
+		t.Fatal("app has no build script")
+	}
+	script := string(*app.OverrideBuild)
+	for _, want := range []string{
+		"go build -o demo .\ncraftctl default\n",
+		`mkdir -p "$CRAFT_PART_INSTALL/app"`,
+		`chown -R 584792:584792 "$CRAFT_PART_INSTALL/app"`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("build script does not contain %q:\n%s", want, script)
+		}
+	}
+	for _, unwanted := range []string{"app-orig", "apt install", "ln -sf dash"} {
+		if strings.Contains(script, unwanted) {
+			t.Errorf("build script contains %q:\n%s", unwanted, script)
+		}
+	}
+
+	service := r.Services.entries[len(r.Services.entries)-1]
+	if service.key != "app" || service.value.Startup != "enabled" ||
+		service.value.Command != "/app/demo" || service.value.WorkingDir != "/app" ||
+		service.value.UserID != nil || strings.Contains(service.value.Command, "sh -") {
+		t.Fatalf("unexpected deploy service: %#v %#v", service.key, service.value)
+	}
+}
+
+func TestCreateDeployRockcraftRequiresProductionConfig(t *testing.T) {
+	if _, err := createDeployRockcraft(util.UcnConfig{}); err == nil || err.Error() != "deploy configuration is required" {
+		t.Fatalf("missing deploy config error = %v", err)
+	}
+	if _, err := createDeployRockcraft(util.UcnConfig{Deploy: &util.DeployConfig{}}); err == nil || err.Error() != "deploy start-command is required" {
+		t.Fatalf("missing start command error = %v", err)
 	}
 }
 

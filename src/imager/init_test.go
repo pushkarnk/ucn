@@ -165,6 +165,9 @@ test:
     - cabal-install
   setup-command: cabal update
   test-command: cabal test
+deploy:
+  build-command: cabal build
+  start-command: /app/haskell-app
 `
 	if err := os.WriteFile(filepath.Join(templateDir, "haskell.yaml"), []byte(template), 0o644); err != nil {
 		t.Fatal(err)
@@ -210,6 +213,10 @@ test:
 	}
 	if len(config.Environment.Vars) != 1 || config.Environment.Vars[0].Name != "CABAL_DIR" {
 		t.Fatalf("environment = %#v", config.Environment.Vars)
+	}
+	if config.Deploy == nil || config.Deploy.StartCommand != "/app/haskell-app" ||
+		config.Deploy.BuildCommand == nil || *config.Deploy.BuildCommand != "cabal build" {
+		t.Fatalf("deploy defaults = %#v", config.Deploy)
 	}
 }
 

@@ -25,14 +25,15 @@ type discoverySpec struct {
 }
 
 type toolchainSpec struct {
-	DisplayName    string           `yaml:"display-name"`
-	Discovery      discoverySpec    `yaml:"discovery"`
-	RockcraftURL   string           `yaml:"rockcraft-url"`
-	AppBuildPrefix string           `yaml:"app-build-prefix,omitempty"`
-	Environment    util.EnvVars     `yaml:"environment,omitempty"`
-	Run            *util.RunConfig  `yaml:"run,omitempty"`
-	Test           *util.TestConfig `yaml:"test,omitempty"`
-	raw            []byte           `yaml:"-"`
+	DisplayName    string             `yaml:"display-name"`
+	Discovery      discoverySpec      `yaml:"discovery"`
+	RockcraftURL   string             `yaml:"rockcraft-url"`
+	AppBuildPrefix string             `yaml:"app-build-prefix,omitempty"`
+	Environment    util.EnvVars       `yaml:"environment,omitempty"`
+	Run            *util.RunConfig    `yaml:"run,omitempty"`
+	Test           *util.TestConfig   `yaml:"test,omitempty"`
+	Deploy         *util.DeployConfig `yaml:"deploy,omitempty"`
+	raw            []byte             `yaml:"-"`
 }
 
 type templateValues struct {

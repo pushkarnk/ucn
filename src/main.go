@@ -37,7 +37,7 @@ func cleanRockcraftInstances(target, name string) error {
 	}
 	prefixes := []string{}
 	if target != "test" {
-		prefixes = append(prefixes, "rockcraft-"+name+"-amd64-")
+		prefixes = append(prefixes, "rockcraft-"+name+"-amd64-", "rockcraft-"+name+"-deploy-amd64-")
 	}
 	if target != "run" {
 		prefixes = append(prefixes, "rockcraft-"+name+"-test-amd64-")
@@ -145,7 +145,7 @@ func clean(target string) error {
 
 func run() error {
 	if len(os.Args) < 2 {
-		fmt.Fprintf(os.Stderr, "Usage: %s <init|run|test|deploy|clean> [args...]\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s <init|build|run|test|deploy|clean> [args...]\n", os.Args[0])
 		return errors.New("invalid arguments")
 	}
 	if os.Args[1] == "init" {
@@ -176,7 +176,7 @@ func run() error {
 		cleanTarget = command
 	}
 	if cleanTarget == "" && len(os.Args) != 2 {
-		fmt.Fprintf(os.Stderr, "Usage: %s <run|test|deploy> [clean]\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s <build|run|test|deploy> [clean]\n", os.Args[0])
 		return errors.New("invalid arguments")
 	}
 	if cleanTarget != "" {
@@ -190,6 +190,8 @@ func run() error {
 		return err
 	}
 	switch command {
+	case "build":
+		return imager.CreateImage(".", config, false)
 	case "run":
 		if err := imager.CreateImage(".", config, false); err != nil {
 			return err
@@ -202,7 +204,9 @@ func run() error {
 			}
 		}
 		return tester.RunTests(config)
-	case "deploy", "stop":
+	case "deploy":
+		return imager.CreateDeployImage(".", config, false)
+	case "stop":
 		return nil
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n", command)

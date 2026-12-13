@@ -120,6 +120,7 @@ type part struct {
 	StagePackages []string         `yaml:"stage-packages,omitempty"`
 	StageSnaps    []string         `yaml:"stage-snaps,omitempty"`
 	BuildPackages []string         `yaml:"build-packages,omitempty"`
+	BuildSnaps    []string         `yaml:"build-snaps,omitempty"`
 	After         []string         `yaml:"after,omitempty"`
 	Source        *string          `yaml:"source,omitempty"`
 	SourceType    *string          `yaml:"source-type,omitempty"`
@@ -238,6 +239,18 @@ func addAppService(r *rockcraft, startCommand string) {
 	})
 }
 
+func addDeployService(r *rockcraft, startCommand string) {
+	if r.Services == nil {
+		r.Services = &orderedMap[pebbleService]{}
+	}
+	r.Services.set("app", pebbleService{
+		Override:   "replace",
+		Startup:    "enabled",
+		Command:    strings.TrimSpace(startCommand),
+		WorkingDir: "/app",
+	})
+}
+
 func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
 }
@@ -334,6 +347,45 @@ fi`
 		Source:        ptr("."),
 		After:         r.Parts.keys(),
 		OverrideBuild: &overrideBuild,
+	})
+	return yaml.Marshal(r)
+}
+
+func createDeployRockcraft(config util.UcnConfig) ([]byte, error) {
+	deploy := config.Deploy
+	if deploy == nil {
+		return nil, errors.New("deploy configuration is required")
+	}
+	if strings.TrimSpace(deploy.StartCommand) == "" {
+		return nil, errors.New("deploy start-command is required")
+	}
+
+	r, err := fetchToolchainRockcraft(config)
+	if err != nil {
+		return nil, err
+	}
+	r.Name = config.Name + "-deploy"
+	r.Version = ptr(config.Version)
+	clearAdoptInfo(&r)
+	mergeEnvironment(&r, config)
+	addDeployService(&r, deploy.StartCommand)
+
+	override := ""
+	if deploy.BuildCommand != nil {
+		override = *deploy.BuildCommand
+		if override != "" && !strings.HasSuffix(override, "\n") {
+			override += "\n"
+		}
+	}
+	override += "craftctl default\n" + strings.ReplaceAll(organizeScript(r), "app-orig", "app")
+	apt, snaps := splitDeps(deploy.BuildDeps)
+	r.Parts.set("app", part{
+		Plugin:        ptr("dump"),
+		Source:        ptr("."),
+		After:         r.Parts.keys(),
+		BuildPackages: apt,
+		BuildSnaps:    snaps,
+		OverrideBuild: ptr(yamlBlockString(override)),
 	})
 	return yaml.Marshal(r)
 }
@@ -464,6 +516,13 @@ func CreateImage(path string, config util.UcnConfig, clean bool) error {
 	return prepareImage(path, config.Name+"_"+config.Version, clean, func() ([]byte, error) {
 		util.Logf("info", "imager", "Generating rockcraft.yaml")
 		return createRockcraft(config)
+	}, packImage)
+}
+
+func CreateDeployImage(path string, config util.UcnConfig, clean bool) error {
+	return prepareImage(path, config.Name+"-deploy_"+config.Version, clean, func() ([]byte, error) {
+		util.Logf("info", "imager", "Generating rockcraft.yaml for deploy image")
+		return createDeployRockcraft(config)
 	}, packImage)
 }
 

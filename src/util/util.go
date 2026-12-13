@@ -80,16 +80,23 @@ type TestConfig struct {
 	TestCommand  *string  `yaml:"test-command,omitempty"`
 }
 
+type DeployConfig struct {
+	BuildDeps    []string `yaml:"system-packages,omitempty"`
+	BuildCommand *string  `yaml:"build-command,omitempty"`
+	StartCommand string   `yaml:"start-command"`
+}
+
 type UcnConfig struct {
-	Name             string      `yaml:"name"`
-	Version          string      `yaml:"version"`
-	Summary          string      `yaml:"summary"`
-	UbuntuVersion    string      `yaml:"ubuntu-version"`
-	Toolchain        *string     `yaml:"toolchain"`
-	ToolchainVersion *string     `yaml:"toolchain-version"`
-	Environment      EnvVars     `yaml:"environment"`
-	Run              RunConfig   `yaml:"run"`
-	Test             *TestConfig `yaml:"test"`
+	Name             string        `yaml:"name"`
+	Version          string        `yaml:"version"`
+	Summary          string        `yaml:"summary"`
+	UbuntuVersion    string        `yaml:"ubuntu-version"`
+	Toolchain        *string       `yaml:"toolchain"`
+	ToolchainVersion *string       `yaml:"toolchain-version"`
+	Environment      EnvVars       `yaml:"environment"`
+	Run              RunConfig     `yaml:"run"`
+	Test             *TestConfig   `yaml:"test"`
+	Deploy           *DeployConfig `yaml:"deploy,omitempty"`
 }
 
 func ParseConfig() (UcnConfig, error) {

@@ -140,5 +140,6 @@ func defaultConfig(toolchain, dir string, ref rockcraftRef) (util.UcnConfig, err
 	config.Environment = rendered.Environment
 	config.Run = *rendered.Run
 	config.Test = rendered.Test
+	config.Deploy = rendered.Deploy
 	return config, nil
 }

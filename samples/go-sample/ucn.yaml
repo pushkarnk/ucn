@@ -1,0 +1,26 @@
+name: go-sample
+version: "0.1"
+summary: Go application
+ubuntu-version: "24.04"
+toolchain: go
+toolchain-version: "1.22"
+environment:
+    GOCACHE: /tmp/go-build
+    GOMODCACHE: /deps/pkg/mod
+run:
+    system-packages:
+        - golang-1.22-src
+    setup-command: |
+        go mod download
+    start-command: go run .
+    watch:
+        paths:
+            - .
+        ignore:
+            - bin
+test:
+    system-packages:
+        - ca-certificates
+    setup-command: |
+        go mod download
+    test-command: go test ./...

@@ -26,6 +26,10 @@ run:
 test:
   system-packages: [gcc]
   test-command: cargo test
+deploy:
+  system-packages: [cargo, snap:rustup]
+  build-command: cargo build --release
+  start-command: /app/demo
 `)
 	config, err := parseConfigSlice(data)
 	if err != nil {
@@ -54,6 +58,11 @@ test:
 	}
 	if config.Test == nil || config.Test.TestCommand == nil || *config.Test.TestCommand != "cargo test" {
 		t.Fatalf("unexpected test config: %#v", config.Test)
+	}
+	if config.Deploy == nil || config.Deploy.StartCommand != "/app/demo" ||
+		config.Deploy.BuildCommand == nil || *config.Deploy.BuildCommand != "cargo build --release" ||
+		len(config.Deploy.BuildDeps) != 2 || config.Deploy.BuildDeps[1] != "snap:rustup" {
+		t.Fatalf("unexpected deploy config: %#v", config.Deploy)
 	}
 }
 

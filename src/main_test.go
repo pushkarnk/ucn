@@ -46,6 +46,7 @@ func TestCleanCommands(t *testing.T) {
 				"ucn.yaml",
 				"rockcraft.yaml",
 				"app_0.1_amd64.rock",
+				"app-deploy_0.1_amd64.rock",
 				"app-test_0.1_amd64.rock",
 				"keep.txt",
 			} {
@@ -88,11 +89,12 @@ func TestCleanCommands(t *testing.T) {
 				t.Fatal(runErr)
 			}
 			want := map[string]bool{
-				"ucn.yaml":                true,
-				"rockcraft.yaml":          false,
-				"app_0.1_amd64.rock":      test.target == "test",
-				"app-test_0.1_amd64.rock": test.target == "run",
-				"keep.txt":                true,
+				"ucn.yaml":                  true,
+				"rockcraft.yaml":            false,
+				"app_0.1_amd64.rock":        test.target == "test",
+				"app-deploy_0.1_amd64.rock": test.target == "test",
+				"app-test_0.1_amd64.rock":   test.target == "run",
+				"keep.txt":                  true,
 			}
 			for name, expected := range want {
 				_, err := os.Stat(name)
@@ -117,12 +119,14 @@ func TestCleanRemovesImagesAndInstances(t *testing.T) {
 				"image inspect app-test:0.1\n" +
 				"image rm -f app-test:0.1\n",
 			wantLXC: "--project rockcraft delete -f rockcraft-app-amd64-123\n" +
+				"--project rockcraft delete -f rockcraft-app-deploy-amd64-123\n" +
 				"--project rockcraft delete -f rockcraft-app-test-amd64-123\n",
 		},
 		{
-			target:  "run",
-			want:    "image inspect app:0.1\nimage rm -f app:0.1\n",
-			wantLXC: "--project rockcraft delete -f rockcraft-app-amd64-123\n",
+			target: "run",
+			want:   "image inspect app:0.1\nimage rm -f app:0.1\n",
+			wantLXC: "--project rockcraft delete -f rockcraft-app-amd64-123\n" +
+				"--project rockcraft delete -f rockcraft-app-deploy-amd64-123\n",
 		},
 		{
 			target:  "test",
@@ -141,7 +145,7 @@ func TestCleanRemovesImagesAndInstances(t *testing.T) {
 			lxcLogPath := filepath.Join(dir, "lxc.log")
 			lxcScript := `#!/bin/sh
 if [ "$1" = list ]; then
-  printf '%s\n' rockcraft-app-amd64-123 rockcraft-app-test-amd64-123 rockcraft-other-amd64-123 base-instance-rockcraft-buildd-base
+  printf '%s\n' rockcraft-app-amd64-123 rockcraft-app-deploy-amd64-123 rockcraft-app-test-amd64-123 rockcraft-other-amd64-123 base-instance-rockcraft-buildd-base
 else
   printf '%s\n' "$*" >> "$UCN_LXC_LOG"
 fi
@@ -225,6 +229,66 @@ func TestCleanRejectsMismatchedProjectName(t *testing.T) {
 		if _, err := os.Stat(name); err != nil {
 			t.Errorf("%s was deleted after rejected confirmation: %v", name, err)
 		}
+	}
+}
+
+func TestPackCommands(t *testing.T) {
+	tests := []struct {
+		command  string
+		name     string
+		artifact string
+	}{
+		{command: "build", name: "app", artifact: "app_0.1_amd64.rock"},
+		{command: "deploy", name: "app-deploy", artifact: "app-deploy_0.1_amd64.rock"},
+	}
+	for _, test := range tests {
+		t.Run(test.command, func(t *testing.T) {
+			dir := t.TempDir()
+			config := []byte("name: app\nversion: \"0.1\"\n")
+			if err := os.WriteFile(filepath.Join(dir, "ucn.yaml"), config, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			rockcraft := []byte("name: " + test.name + "\nversion: \"0.1\"\nsummary: existing\n")
+			if err := os.WriteFile(filepath.Join(dir, "rockcraft.yaml"), rockcraft, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			logPath := filepath.Join(dir, "rockcraft.log")
+			script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$UCN_BUILD_LOG\"\n: > " + test.artifact + "\n"
+			if err := os.WriteFile(filepath.Join(dir, "rockcraft"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "skopeo"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+			t.Setenv("UCN_BUILD_LOG", logPath)
+			oldWD, err := os.Getwd()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chdir(dir); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := os.Chdir(oldWD); err != nil {
+					t.Error(err)
+				}
+			}()
+			oldArgs := os.Args
+			os.Args = []string{"ucn", test.command}
+			defer func() { os.Args = oldArgs }()
+
+			if err := run(); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(logPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(data) != "pack\n" {
+				t.Fatalf("rockcraft commands = %q, want %q", data, "pack\n")
+			}
+		})
 	}
 }
 
