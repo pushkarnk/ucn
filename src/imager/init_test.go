@@ -105,7 +105,7 @@ func TestAdditionalToolchainDefaults(t *testing.T) {
 		wantBuildDeps []string
 		wantTest      string
 	}{
-		{toolchain: "dotnet", version: "8.0", wantDeps: []string{"dotnet8", "aspnetcore-runtime-8.0"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "dotnet test --no-restore"},
+		{toolchain: "dotnet", version: "10.0", wantDeps: []string{"dotnet10", "aspnetcore-runtime-10.0"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "dotnet test --no-restore"},
 		{toolchain: "python-pip", version: "3.12", wantDeps: []string{"python3-pip", "python3-venv"}, wantBuildDeps: []string{"ca-certificates"}, wantTest: "python3 -m pytest -v"},
 		{toolchain: "ruby", version: "3.2", wantDeps: []string{"ruby-bundler", "coreutils", "ca-certificates"}, wantBuildDeps: []string{"ruby-bundler", "ca-certificates"}, wantTest: "bundle exec rspec"},
 		{toolchain: "node-npm", version: "18", wantDeps: []string{"npm", "coreutils"}, wantBuildDeps: []string{"npm", "ca-certificates"}, wantTest: "npm test"},
@@ -269,7 +269,7 @@ func TestJavaToolchainDefaults(t *testing.T) {
 
 func TestDotnetSolutionStartCommand(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "dotnet-sample")
-	config, err := defaultConfig("dotnet", dir, rockcraftRef{ToolchainVersion: "8.0", UbuntuVersion: "24.04"})
+	config, err := defaultConfig("dotnet", dir, rockcraftRef{ToolchainVersion: "10.0", UbuntuVersion: "26.04"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,8 +1,8 @@
 display-name: .NET
 discovery:
   type: directory
-  url: https://api.github.com/repos/pushkarnk/dotnet-rocks/contents/dotnet-sdk-chiseled?ref=main
-rockcraft-url: https://raw.githubusercontent.com/pushkarnk/dotnet-rocks/main/dotnet-sdk-chiseled/{{.Release}}/rockcraft.yml
+  url: https://api.github.com/repos/canonical/dotnet-runtime-rock/contents/dotnet-runtime-rock?ref=main
+rockcraft-url: https://raw.githubusercontent.com/canonical/dotnet-runtime-rock/main/dotnet-runtime-rock/{{.Release}}/rockcraft.yaml
 environment:
   NUGET_PACKAGES: /deps
   DOTNET_ROOT: /usr/lib/dotnet
