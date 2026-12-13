@@ -36,8 +36,11 @@ func cleanRockcraftInstances(target, name string) error {
 		return fmt.Errorf("listing Rockcraft instances: %s: %w", strings.TrimSpace(string(output)), err)
 	}
 	prefixes := []string{}
+	if target == "" {
+		prefixes = append(prefixes, "rockcraft-"+name+"-amd64-")
+	}
 	if target != "test" {
-		prefixes = append(prefixes, "rockcraft-"+name+"-amd64-", "rockcraft-"+name+"-deploy-amd64-")
+		prefixes = append(prefixes, "rockcraft-"+name+"-run-amd64-")
 	}
 	if target != "run" {
 		prefixes = append(prefixes, "rockcraft-"+name+"-test-amd64-")
@@ -102,8 +105,9 @@ func clean(target string) error {
 		if !entry.Type().IsRegular() || !strings.HasSuffix(name, ".rock") {
 			continue
 		}
+		runRock := strings.Contains(name, "-run_")
 		testRock := strings.Contains(name, "-test_")
-		if (target == "run" && testRock) || (target == "test" && !testRock) {
+		if (target == "run" && !runRock) || (target == "test" && !testRock) {
 			continue
 		}
 		if err := os.Remove(name); err != nil {
@@ -117,7 +121,7 @@ func clean(target string) error {
 	if configErr == nil && config.Name != "" && config.Version != "" {
 		images := []string{}
 		if target != "test" {
-			images = append(images, config.Name)
+			images = append(images, config.Name+"-run")
 		}
 		if target != "run" {
 			images = append(images, config.Name+"-test")
@@ -145,7 +149,7 @@ func clean(target string) error {
 
 func run() error {
 	if len(os.Args) < 2 {
-		fmt.Fprintf(os.Stderr, "Usage: %s <init|build|run|test|deploy|clean> [args...]\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s <init|run|test|deploy|clean> [args...]\n", os.Args[0])
 		return errors.New("invalid arguments")
 	}
 	if os.Args[1] == "init" {
@@ -176,7 +180,7 @@ func run() error {
 		cleanTarget = command
 	}
 	if cleanTarget == "" && len(os.Args) != 2 {
-		fmt.Fprintf(os.Stderr, "Usage: %s <build|run|test|deploy> [clean]\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s <run|test|deploy> [clean]\n", os.Args[0])
 		return errors.New("invalid arguments")
 	}
 	if cleanTarget != "" {
@@ -190,8 +194,6 @@ func run() error {
 		return err
 	}
 	switch command {
-	case "build":
-		return imager.CreateImage(".", config, false)
 	case "run":
 		if err := imager.CreateImage(".", config, false); err != nil {
 			return err

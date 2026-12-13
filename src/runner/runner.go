@@ -14,7 +14,7 @@ import (
 )
 
 func Run(path string, config util.UcnConfig) error {
-	rock, err := util.CheckForRock(path, config.Name+"_"+config.Version)
+	rock, err := util.CheckForRock(path, config.Name+"-run_"+config.Version)
 	if err != nil {
 		return err
 	}

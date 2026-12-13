@@ -56,7 +56,7 @@ fi
 	}
 	done := make(chan error, 1)
 	go func() {
-		done <- runInContainerImpl("app_0.1_amd64.rock", config)
+		done <- runInContainerImpl("app-run_0.1_amd64.rock", config)
 	}()
 
 	started := false
@@ -91,7 +91,7 @@ fi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(string(data), "rm -f app\n") {
+	if !strings.HasSuffix(string(data), "rm -f app-run\n") {
 		t.Fatalf("docker commands did not end with container removal:\n%s", data)
 	}
 }

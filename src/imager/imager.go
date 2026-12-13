@@ -309,7 +309,7 @@ func createRockcraft(config util.UcnConfig) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.Name = config.Name
+	r.Name = config.Name + "-run"
 	r.Version = ptr(config.Version)
 	clearAdoptInfo(&r)
 	mergeEnvironment(&r, config)
@@ -364,7 +364,7 @@ func createDeployRockcraft(config util.UcnConfig) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.Name = config.Name + "-deploy"
+	r.Name = config.Name
 	r.Version = ptr(config.Version)
 	clearAdoptInfo(&r)
 	mergeEnvironment(&r, config)
@@ -513,14 +513,14 @@ func prepareImage(path, rockID string, clean bool, generate func() ([]byte, erro
 }
 
 func CreateImage(path string, config util.UcnConfig, clean bool) error {
-	return prepareImage(path, config.Name+"_"+config.Version, clean, func() ([]byte, error) {
+	return prepareImage(path, config.Name+"-run_"+config.Version, clean, func() ([]byte, error) {
 		util.Logf("info", "imager", "Generating rockcraft.yaml")
 		return createRockcraft(config)
 	}, packImage)
 }
 
 func CreateDeployImage(path string, config util.UcnConfig, clean bool) error {
-	return prepareImage(path, config.Name+"-deploy_"+config.Version, clean, func() ([]byte, error) {
+	return prepareImage(path, config.Name+"_"+config.Version, clean, func() ([]byte, error) {
 		util.Logf("info", "imager", "Generating rockcraft.yaml for deploy image")
 		return createDeployRockcraft(config)
 	}, packImage)

@@ -194,7 +194,7 @@ app-build-prefix: apt update && apt install -y must-not-run
 	if err := yaml.Unmarshal(data, &r); err != nil {
 		t.Fatal(err)
 	}
-	if r.Name != "demo-deploy" || r.Version == nil || *r.Version != "0.1" {
+	if r.Name != "demo" || r.Version == nil || *r.Version != "0.1" {
 		t.Fatalf("unexpected deploy identity: %s %v", r.Name, r.Version)
 	}
 	if got, want := r.Parts.keys(), []string{"runtime", "manifest", "app"}; !reflect.DeepEqual(got, want) {
