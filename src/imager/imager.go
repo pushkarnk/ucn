@@ -264,6 +264,12 @@ func ensureShell(r *rockcraft) string {
 				return ""
 			}
 		}
+		if entry.value.OverrideBuild != nil {
+			script := string(*entry.value.OverrideBuild)
+			if strings.Contains(script, "bash_bins") || strings.Contains(script, "dash_bins") {
+				return ""
+			}
+		}
 	}
 
 	shellBuild := yamlBlockString(`craftctl default

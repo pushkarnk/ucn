@@ -97,6 +97,13 @@ func TestEnsureShell(t *testing.T) {
 	}
 
 	r = rockcraft{}
+	build := yamlBlockString("chisel cut --root $CRAFT_PART_INSTALL bash_bins")
+	r.Parts.set("runtime", part{OverrideBuild: &build})
+	if shell := ensureShell(&r); shell != "" || !reflect.DeepEqual(r.Parts.keys(), []string{"runtime"}) {
+		t.Fatalf("Chisel-provided shell was not reused: shell = %q, parts = %v", shell, r.Parts.keys())
+	}
+
+	r = rockcraft{}
 	if shell := ensureShell(&r); shell != "dash" || !reflect.DeepEqual(r.Parts.keys(), []string{"shell"}) {
 		t.Fatalf("dash was not added: shell = %q, parts = %v", shell, r.Parts.keys())
 	}
