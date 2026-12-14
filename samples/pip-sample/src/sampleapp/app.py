@@ -18,7 +18,7 @@ def format_greeting(name: str) -> str:
 
 @app.get("/")
 def root():
-    return {"status": "Namaste, Ubuntu!", "service": "sampleapp"}
+    return {"status": "Hello, Ubuntu!", "service": "sampleapp"}
 
 
 @app.get("/health", response_model=Health)

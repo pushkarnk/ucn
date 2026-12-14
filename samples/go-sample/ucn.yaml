@@ -24,3 +24,9 @@ test:
     setup-command: |
         go mod download
     test-command: go test ./...
+deploy:
+    system-packages:
+        - golang-1.22-go
+        - ca-certificates
+    build-command: CGO_ENABLED=0 /usr/lib/go-1.22/bin/go build -o go-sample .
+    start-command: /app/go-sample

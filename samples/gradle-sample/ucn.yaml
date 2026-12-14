@@ -1,0 +1,35 @@
+name: gradle-sample
+version: "0.1"
+summary: Java Gradle application
+ubuntu-version: "24.04"
+toolchain: java-gradle
+toolchain-version: "21"
+environment:
+    JAVA_HOME: /usr/lib/jvm/java-21-openjdk-amd64
+    GRADLE_USER_HOME: /deps
+    PATH: /usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+run:
+    system-packages: []
+    setup-command: |
+        ./gradlew -g /deps --no-daemon test
+    start-command: ./gradlew -g /deps --no-daemon --offline run
+    watch:
+        paths:
+            - src
+            - build.gradle
+        ignore:
+            - build
+            - .gradle
+test:
+    system-packages:
+        - ca-certificates
+        - ca-certificates-java
+    setup-command: |
+        ./gradlew -g /deps --no-daemon test
+    test-command: ./gradlew -g /deps --no-daemon --offline cleanTest test
+deploy:
+    system-packages:
+        - ca-certificates
+        - ca-certificates-java
+    build-command: ./gradlew -g /deps --no-daemon installDist
+    start-command: java -cp "/app/build/install/gradle-sample/lib/*" com.example.App

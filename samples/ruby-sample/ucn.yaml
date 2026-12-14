@@ -1,0 +1,40 @@
+name: ruby-sample
+version: "0.1"
+summary: Ruby application
+ubuntu-version: "24.04"
+toolchain: ruby
+toolchain-version: "3.2"
+environment:
+    BUNDLE_PATH: /deps
+run:
+    system-packages:
+        - ruby-bundler
+        - coreutils
+        - ca-certificates
+    setup-command: |
+        bundle install
+    start-command: bundle exec rackup -s webrick -o 0.0.0.0 -p ${PORT:-8080}
+    watch:
+        paths:
+            - .
+        ignore:
+            - .bundle
+            - vendor
+test:
+    system-packages:
+        - ruby-bundler
+        - ca-certificates
+    setup-command: |
+        bundle install
+    test-command: bundle exec rspec
+deploy:
+    system-packages:
+        - ruby-bundler
+        - ca-certificates
+    build-command: |
+        BUNDLE_PATH=vendor/bundle BUNDLE_WITHOUT=test bundle install
+        cat > deploy.rb <<'RUBY'
+        Gem.paths = { "GEM_PATH" => ["/app/vendor/bundle/ruby/3.2.0", ENV["GEM_PATH"]].compact.join(":") }
+        load "/app/vendor/bundle/ruby/3.2.0/bin/rackup"
+        RUBY
+    start-command: ruby3.2 deploy.rb -s webrick -o 0.0.0.0 -p 8080

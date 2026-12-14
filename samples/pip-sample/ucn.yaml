@@ -29,3 +29,9 @@ test:
         - ca-certificates
     setup-command: python3 -m pip install --target /deps/site '.[test]'
     test-command: python3 -m pytest -v
+deploy:
+    system-packages:
+        - python3-pip
+        - ca-certificates
+    build-command: python3 -m pip install --target site .
+    start-command: python3 -c 'import sys; sys.path.insert(0, "/app/site"); from sampleapp.app import main; main()'

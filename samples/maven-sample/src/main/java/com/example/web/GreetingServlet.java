@@ -29,7 +29,7 @@ public class GreetingServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String name = StringUtils.defaultIfBlank(req.getParameter("name"), DEFAULT_NAME);
-        Greeting greeting = new Greeting(counter.incrementAndGet(), "Namaste, " + StringUtils.capitalize(name) + "!");
+        Greeting greeting = new Greeting(counter.incrementAndGet(), "Hello, " + StringUtils.capitalize(name) + "!");
 
         LOG.info("Serving greeting #{} for name='{}'", greeting.getId(), name);
 

@@ -17,7 +17,7 @@ class SampleApp < Sinatra::Base
   end
 
   get "/" do
-    JSON.generate(status: "Namaste, Ubuntu!", service: "ruby-sample")
+    JSON.generate(status: "Hello, Ubuntu!", service: "ruby-sample")
   end
 
   get "/health" do

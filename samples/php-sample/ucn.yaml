@@ -45,3 +45,22 @@ test:
         printf 'extension=curl\nextension=intl\nextension=mbstring\nextension=zip\n' > /deps/conf.d/extensions.ini
         composer install
     test-command: composer test
+deploy:
+    system-packages:
+        - composer
+        - php-zip
+        - php-intl
+        - php-mbstring
+        - php-curl
+        - unzip
+        - ca-certificates
+    build-command: |
+        mkdir -p tmp
+        COMPOSER_HOME=/tmp/composer COMPOSER_VENDOR_DIR=vendor TMPDIR=/tmp composer install --no-dev --no-interaction
+        cat > deploy.php <<'PHP'
+        <?php
+        putenv("COMPOSER_VENDOR_DIR=/app/vendor");
+        putenv("TMPDIR=/app/tmp");
+        require __DIR__ . "/public/index.php";
+        PHP
+    start-command: php -S 0.0.0.0:8080 -t /app/public /app/deploy.php

@@ -33,3 +33,9 @@ test:
         if [ -f package-lock.json ]; then cp package-lock.json /deps/; fi
         npm install --prefix /deps
     test-command: npm test
+deploy:
+    system-packages:
+        - npm
+        - ca-certificates
+    build-command: NPM_CONFIG_CACHE=/tmp/node-sample-npm-cache npm ci --omit=dev
+    start-command: node index.js

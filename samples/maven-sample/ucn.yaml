@@ -29,3 +29,10 @@ test:
     setup-command: |
         mvn -B -Dmaven.repo.local=/deps test
     test-command: mvn -B -Dmaven.repo.local=/deps -o test
+deploy:
+    system-packages:
+        - maven
+        - ca-certificates
+        - ca-certificates-java
+    build-command: mvn -B -Dmaven.repo.local=/deps -DskipTests package
+    start-command: java -jar /app/target/maven-sample.jar
