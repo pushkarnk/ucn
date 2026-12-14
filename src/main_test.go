@@ -279,6 +279,71 @@ func TestDeployPacksRock(t *testing.T) {
 	}
 }
 
+func TestBuildCommands(t *testing.T) {
+	tests := []struct {
+		target string
+		name   string
+		rock   string
+	}{
+		{target: "dev", name: "app-run", rock: "app-run_0.1_amd64.rock"},
+		{target: "test", name: "app-test", rock: "app-test_0.1_amd64.rock"},
+		{target: "deploy", name: "app", rock: "app_0.1_amd64.rock"},
+	}
+	for _, test := range tests {
+		t.Run(test.target, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "ucn.yaml"), []byte("name: app\nversion: \"0.1\"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			rockcraft := []byte("name: " + test.name + "\nversion: \"0.1\"\nsummary: existing\n")
+			if err := os.WriteFile(filepath.Join(dir, "rockcraft.yaml"), rockcraft, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			script := "#!/bin/sh\n: > \"$UCN_ROCK\"\n"
+			if err := os.WriteFile(filepath.Join(dir, "rockcraft"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "skopeo"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+			t.Setenv("UCN_ROCK", test.rock)
+			oldWD, err := os.Getwd()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chdir(dir); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := os.Chdir(oldWD); err != nil {
+					t.Error(err)
+				}
+			}()
+			oldArgs := os.Args
+			os.Args = []string{"ucn", "build", test.target}
+			defer func() { os.Args = oldArgs }()
+
+			if err := run(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, test.rock)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
+	for _, args := range [][]string{{"ucn", "build"}, {"ucn", "build", "invalid"}, {"ucn", "build", "dev", "extra"}} {
+		oldArgs := os.Args
+		os.Args = args
+		err := run()
+		os.Args = oldArgs
+		if err == nil || err.Error() != "invalid arguments" {
+			t.Fatalf("run() with %v error = %v, want invalid arguments", args, err)
+		}
+	}
+}
+
 func TestInitRequiresToolchainSeparator(t *testing.T) {
 	tests := []struct {
 		name string

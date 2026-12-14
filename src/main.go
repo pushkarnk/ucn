@@ -149,7 +149,7 @@ func clean(target string) error {
 
 func run() error {
 	if len(os.Args) < 2 {
-		fmt.Fprintf(os.Stderr, "Usage: %s <init|run|test|deploy|clean> [args...]\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s <init|build|run|test|deploy|clean> [args...]\n", os.Args[0])
 		return errors.New("invalid arguments")
 	}
 	if os.Args[1] == "init" {
@@ -163,6 +163,18 @@ func run() error {
 		return imager.InitConfig(os.Args[1])
 	}
 	command := os.Args[1]
+	buildOnly := false
+	if command == "build" {
+		if len(os.Args) != 3 || (os.Args[2] != "dev" && os.Args[2] != "test" && os.Args[2] != "deploy") {
+			fmt.Fprintf(os.Stderr, "Usage: %s build <dev|test|deploy>\n", os.Args[0])
+			return errors.New("invalid arguments")
+		}
+		buildOnly = true
+		command = os.Args[2]
+		if command == "dev" {
+			command = "run"
+		}
+	}
 	cleanTarget := ""
 	if command == "clean" {
 		if len(os.Args) == 2 {
@@ -179,7 +191,7 @@ func run() error {
 		(command == "run" || command == "test") {
 		cleanTarget = command
 	}
-	if cleanTarget == "" && len(os.Args) != 2 {
+	if !buildOnly && cleanTarget == "" && len(os.Args) != 2 {
 		fmt.Fprintf(os.Stderr, "Usage: %s <run|test|deploy> [clean]\n", os.Args[0])
 		return errors.New("invalid arguments")
 	}
@@ -198,8 +210,14 @@ func run() error {
 		if err := imager.CreateImage(".", config, false); err != nil {
 			return err
 		}
+		if buildOnly {
+			return nil
+		}
 		return runner.Run(".", config)
 	case "test":
+		if buildOnly {
+			return imager.CreateTestImage(".", config, false)
+		}
 		if cleanTarget == "test" || !util.DockerImageExists(config.Name+"-test", config.Version) {
 			if err := imager.CreateTestImage(".", config, false); err != nil {
 				return err
