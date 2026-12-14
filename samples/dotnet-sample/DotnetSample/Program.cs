@@ -7,14 +7,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, configuration) =>
     configuration.WriteTo.Console());
 
-// Bind only to the loopback interface on port 5000.
-builder.WebHost.UseUrls("http://127.0.0.1:5000");
+// Listen on all interfaces so Kubernetes can route and probe the app.
+builder.WebHost.UseUrls("http://0.0.0.0:5000");
 
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
 
-app.MapGet("/", () => "Namaste, World! This is a sample dotnet app listening on 127.0.0.1:5000");
+app.MapGet("/", () => "Namaste, World! This is a sample dotnet app listening on 0.0.0.0:5000");
 
 // Demonstrate the Humanizer NuGet package.
 app.MapGet("/humanize/{count:int}", (int count) => new
