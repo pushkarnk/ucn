@@ -30,3 +30,6 @@ deploy:
         - ca-certificates
     build-command: CGO_ENABLED=0 /usr/lib/go-1.22/bin/go build -o go-sample .
     start-command: /app/go-sample
+deployment:
+    kustomize:
+        port: 8080

@@ -38,3 +38,6 @@ deploy:
         load "/app/vendor/bundle/ruby/3.2.0/bin/rackup"
         RUBY
     start-command: ruby3.2 deploy.rb -s webrick -o 0.0.0.0 -p 8080
+deployment:
+    kustomize:
+        port: 8080

@@ -36,3 +36,6 @@ deploy:
         - ca-certificates-java
     build-command: mvn -B -Dmaven.repo.local=/deps -DskipTests package
     start-command: java -jar /app/target/maven-sample.jar
+deployment:
+    kustomize:
+        port: 8080

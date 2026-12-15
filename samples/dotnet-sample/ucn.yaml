@@ -32,3 +32,6 @@ deploy:
         - ca-certificates
     build-command: /usr/bin/dotnet publish DotnetSample/DotnetSample.csproj -c Release -r linux-x64 --self-contained true -o publish
     start-command: /app/publish/DotnetSample
+deployment:
+    kustomize:
+        port: 5000

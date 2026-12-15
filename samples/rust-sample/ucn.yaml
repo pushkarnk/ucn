@@ -38,3 +38,6 @@ deploy:
         - ca-certificates
     build-command: RUSTC=/usr/bin/rustc-1.85 /usr/bin/cargo-1.85 build --release --target-dir target
     start-command: /app/target/release/rust-sample
+deployment:
+    kustomize:
+        port: 8080

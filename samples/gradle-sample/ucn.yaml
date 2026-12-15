@@ -33,3 +33,6 @@ deploy:
         - ca-certificates-java
     build-command: ./gradlew -g /deps --no-daemon installDist
     start-command: java -cp "/app/build/install/gradle-sample/lib/*" com.example.App
+deployment:
+    kustomize:
+        port: 8080

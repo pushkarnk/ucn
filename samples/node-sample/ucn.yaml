@@ -39,3 +39,6 @@ deploy:
         - ca-certificates
     build-command: NPM_CONFIG_CACHE=/tmp/node-sample-npm-cache npm ci --omit=dev
     start-command: node index.js
+deployment:
+    kustomize:
+        port: 8080

@@ -35,3 +35,6 @@ deploy:
         - ca-certificates
     build-command: python3 -m pip install --target site .
     start-command: python3 -c 'import sys; sys.path.insert(0, "/app/site"); from sampleapp.app import main; main()'
+deployment:
+    kustomize:
+        port: 8080

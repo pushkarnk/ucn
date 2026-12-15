@@ -64,3 +64,6 @@ deploy:
         require __DIR__ . "/public/index.php";
         PHP
     start-command: php -S 0.0.0.0:8080 -t /app/public /app/deploy.php
+deployment:
+    kustomize:
+        port: 8080
