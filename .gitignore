@@ -7,5 +7,6 @@ rockcraft.yaml
 **/build
 **/.gradle
 *.rock
+**/.ucn/build/
 *__pycache__*
 **/node_modules

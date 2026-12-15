@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/pushkarnk/ucn/src/deployer"
 	"github.com/pushkarnk/ucn/src/imager"
 	"github.com/pushkarnk/ucn/src/runner"
 	"github.com/pushkarnk/ucn/src/tester"
@@ -147,6 +149,56 @@ func clean(target string) error {
 	return cleanRockcraftInstances(target, name)
 }
 
+func runDeployCommand(args []string, config util.UcnConfig) error {
+	if len(args) > 0 && args[0] == "status" {
+		flags := flag.NewFlagSet("deploy status", flag.ContinueOnError)
+		flags.SetOutput(os.Stderr)
+		all := flags.Bool("all", false, "show all UCN applications in MicroK8s")
+		flags.Usage = func() {
+			fmt.Fprintf(flags.Output(), "Usage: %s deploy status [--all]\n", os.Args[0])
+		}
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			flags.Usage()
+			return errors.New("invalid deploy status arguments")
+		}
+		if *all {
+			return deployer.StatusAll()
+		}
+		return deployer.Status(".")
+	}
+	if len(args) == 1 && args[0] == "stop" {
+		return deployer.Stop(".")
+	}
+
+	flags := flag.NewFlagSet("deploy", flag.ContinueOnError)
+	flags.SetOutput(os.Stderr)
+	target := flags.String("target", "", "deployment target")
+	deployment := flags.String("deployment", "", "deployment mechanism")
+	descriptors := flags.String("descriptors", "", "directory containing Kustomize descriptors")
+	flags.Usage = func() {
+		fmt.Fprintf(flags.Output(), "Usage: %s deploy --target=microk8s --deployment=kustomize [--descriptors=<path>]\n", os.Args[0])
+		fmt.Fprintf(flags.Output(), "       %s deploy status [--all]\n", os.Args[0])
+		fmt.Fprintf(flags.Output(), "       %s deploy stop\n", os.Args[0])
+	}
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 {
+		flags.Usage()
+		return errors.New("invalid deploy arguments")
+	}
+	if *target != "microk8s" {
+		return fmt.Errorf("unsupported deployment target %q", *target)
+	}
+	if *deployment != "kustomize" {
+		return fmt.Errorf("unsupported deployment mechanism %q", *deployment)
+	}
+	return deployer.Deploy(".", config, *descriptors)
+}
+
 func run() error {
 	if len(os.Args) < 2 {
 		fmt.Fprintf(os.Stderr, "Usage: %s <init|build|run|test|deploy|clean> [args...]\n", os.Args[0])
@@ -191,14 +243,18 @@ func run() error {
 		(command == "run" || command == "test") {
 		cleanTarget = command
 	}
-	if !buildOnly && cleanTarget == "" && len(os.Args) != 2 {
-		fmt.Fprintf(os.Stderr, "Usage: %s <run|test|deploy> [clean]\n", os.Args[0])
+	if !buildOnly && cleanTarget == "" && len(os.Args) != 2 && command != "deploy" {
+		fmt.Fprintf(os.Stderr, "Usage: %s <run|test> [clean]\n", os.Args[0])
 		return errors.New("invalid arguments")
 	}
 	if cleanTarget != "" {
 		if err := clean(cleanTarget); err != nil {
 			return err
 		}
+	}
+
+	if command == "deploy" && len(os.Args) > 2 && os.Args[2] == "status" {
+		return runDeployCommand(os.Args[2:], util.UcnConfig{})
 	}
 
 	config, err := util.ParseConfig()
@@ -225,7 +281,10 @@ func run() error {
 		}
 		return tester.RunTests(config)
 	case "deploy":
-		return imager.CreateDeployImage(".", config, false)
+		if buildOnly || len(os.Args) == 2 {
+			return imager.CreateDeployImage(".", config, false)
+		}
+		return runDeployCommand(os.Args[2:], config)
 	case "stop":
 		return nil
 	default:

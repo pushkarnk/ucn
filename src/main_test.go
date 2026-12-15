@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/pushkarnk/ucn/src/util"
 )
 
 func setStdin(t *testing.T, input string) {
@@ -276,6 +278,65 @@ func TestDeployPacksRock(t *testing.T) {
 	}
 	if string(data) != "pack\n" {
 		t.Fatalf("rockcraft commands = %q, want %q", data, "pack\n")
+	}
+}
+
+func TestDeployCommandRejectsInvalidOptions(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{args: nil, want: `unsupported deployment target ""`},
+		{args: []string{"--target=kubernetes", "--deployment=kustomize"}, want: `unsupported deployment target "kubernetes"`},
+		{args: []string{"--target=microk8s", "--deployment=helm"}, want: `unsupported deployment mechanism "helm"`},
+		{args: []string{"--target=microk8s", "--deployment=kustomize", "extra"}, want: "invalid deploy arguments"},
+	}
+	for _, test := range tests {
+		err := runDeployCommand(test.args, util.UcnConfig{})
+		if err == nil || err.Error() != test.want {
+			t.Errorf("runDeployCommand(%v) error = %v, want %q", test.args, err, test.want)
+		}
+	}
+}
+
+func TestDeployStatusAllWithoutConfig(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "microk8s.log")
+	script := `#!/bin/sh
+printf '%s\n' "$*" >> "$UCN_COMMAND_LOG"
+printf '%s\n' '{"items":[]}'
+`
+	if err := os.WriteFile(filepath.Join(dir, "microk8s"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("UCN_COMMAND_LOG", logPath)
+	oldWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chdir(oldWD); err != nil {
+			t.Error(err)
+		}
+	}()
+	oldArgs := os.Args
+	os.Args = []string{"ucn", "deploy", "status", "--all"}
+	defer func() { os.Args = oldArgs }()
+
+	if err := run(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "kubectl get deployments,services --all-namespaces -l app.kubernetes.io/managed-by=ucn -o json\n"
+	if string(data) != want {
+		t.Fatalf("microk8s command = %q, want %q", data, want)
 	}
 }
 

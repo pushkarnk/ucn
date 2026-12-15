@@ -86,17 +86,26 @@ type DeployConfig struct {
 	StartCommand string   `yaml:"start-command"`
 }
 
+type KustomizeConfig struct {
+	Port int `yaml:"port"`
+}
+
+type DeploymentConfig struct {
+	Kustomize *KustomizeConfig `yaml:"kustomize,omitempty"`
+}
+
 type UcnConfig struct {
-	Name             string        `yaml:"name"`
-	Version          string        `yaml:"version"`
-	Summary          string        `yaml:"summary"`
-	UbuntuVersion    string        `yaml:"ubuntu-version"`
-	Toolchain        *string       `yaml:"toolchain"`
-	ToolchainVersion *string       `yaml:"toolchain-version"`
-	Environment      EnvVars       `yaml:"environment"`
-	Run              RunConfig     `yaml:"run"`
-	Test             *TestConfig   `yaml:"test"`
-	Deploy           *DeployConfig `yaml:"deploy,omitempty"`
+	Name             string            `yaml:"name"`
+	Version          string            `yaml:"version"`
+	Summary          string            `yaml:"summary"`
+	UbuntuVersion    string            `yaml:"ubuntu-version"`
+	Toolchain        *string           `yaml:"toolchain"`
+	ToolchainVersion *string           `yaml:"toolchain-version"`
+	Environment      EnvVars           `yaml:"environment"`
+	Run              RunConfig         `yaml:"run"`
+	Test             *TestConfig       `yaml:"test"`
+	Deploy           *DeployConfig     `yaml:"deploy,omitempty"`
+	Deployment       *DeploymentConfig `yaml:"deployment,omitempty"`
 }
 
 func ParseConfig() (UcnConfig, error) {
